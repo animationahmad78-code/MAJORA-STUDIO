@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import { ErrorDialog } from './error-dialog';
+import { useSettingsHistory } from './use-settings-history';
+import { SettingsHistoryActions } from './settings-history-actions';
 import './error-dialog.css';
 import './marketing.css';
 
@@ -14,11 +16,11 @@ export function AdminMarketingSlides() {
   const [slot,setSlot]=useState(1); const [alt,setAlt]=useState(''); const [target,setTarget]=useState('');
   const [link,setLink]=useState(false); const [enabled,setEnabled]=useState(true);
   const [image,setImage]=useState<SelectedImage|null>(null); const [zoom,setZoom]=useState(1);
-  const [intervalSeconds,setIntervalSeconds]=useState(6); const [busy,setBusy]=useState(false);
+  const timerHistory=useSettingsHistory<number>(); const intervalSeconds=timerHistory.value ?? 6; const setIntervalSeconds=timerHistory.edit; const [busy,setBusy]=useState(false);
   const [error,setError]=useState(''); const [dialog,setDialog]=useState(''); const [errorField,setErrorField]=useState<ErrorField>('general'); const [notice,setNotice]=useState('');
   const fail=(message:string,field:ErrorField)=>{setError(message);setErrorField(field);setDialog(message)};
   const load=()=>api<Slide[]>('/admin/marketing-slides').then(setSlides);
-  useEffect(()=>{void Promise.all([load(),api<{intervalSeconds:number}>('/admin/marketing-settings').then(x=>setIntervalSeconds(x.intervalSeconds))]).catch(e=>fail(e instanceof Error?e.message:'دریافت تنظیمات بنر انجام نشد.','general'))},[]);
+  useEffect(()=>{void Promise.all([load(),api<{intervalSeconds:number}>('/admin/marketing-settings').then(x=>timerHistory.load(x.intervalSeconds))]).catch(e=>fail(e instanceof Error?e.message:'دریافت تنظیمات بنر انجام نشد.','general'))},[]);
   useEffect(()=>()=>{if(image)URL.revokeObjectURL(image.src)},[image]);
   const current=slides.find(x=>x.slot===slot);
   const select=(value:number)=>{setSlot(value);const found=slides.find(x=>x.slot===value);setAlt(found?.altText??'');setTarget(found?.targetUrl??'');setLink(found?.linkEnabled??false);setEnabled(found?.enabled??true);setImage(null);setZoom(1);setError('');setNotice('')};
@@ -61,13 +63,13 @@ export function AdminMarketingSlides() {
   };
   const saveTimer=async()=>{
     if(!Number.isInteger(intervalSeconds)||intervalSeconds<3||intervalSeconds>30){fail('زمان تعویض را بین ۳ تا ۳۰ ثانیه وارد کنید.','timer');return}
-    setBusy(true);setError('');try{await api('/admin/marketing-settings','PUT',{intervalSeconds},{silentError:true});setNotice(`زمان تعویض خودکار روی ${intervalSeconds.toLocaleString('fa-IR')} ثانیه ذخیره شد.`)}
+    setBusy(true);setError('');try{await api('/admin/marketing-settings','PUT',{intervalSeconds},{silentError:true});timerHistory.load(intervalSeconds);setNotice(`زمان تعویض خودکار روی ${intervalSeconds.toLocaleString('fa-IR')} ثانیه ذخیره شد.`)}
     catch(e){fail(e instanceof Error?e.message:'زمان تعویض ذخیره نشد.','timer')}finally{setBusy(false)}
   };
   const remove=async()=>{if(!current||!window.confirm('این بنر برای همه فروشگاه‌ها حذف شود؟'))return;setBusy(true);setError('');try{await api(`/admin/marketing-slides/${slot}`,'DELETE',undefined,{silentError:true});await load();setAlt('');setTarget('');setImage(null);setLink(false);setEnabled(true);setNotice('بنر حذف شد.')}catch(e){fail(e instanceof Error?e.message:'حذف بنر انجام نشد.','general')}finally{setBusy(false)}};
   return <div className="marketing-admin" dir="rtl">
     <div className="page-intro"><h2>بنرهای خانه</h2><p>بنر را در قاب واقعی ببینید، اندازه‌اش را تنظیم کنید و نمایش آن را کنترل کنید. روی بنر فروشگاه دکمه‌ای قرار نمی‌گیرد؛ کاربر با کشیدن انگشت آن را عوض می‌کند.</p></div>
-    <section className="card marketing-timer"><div><h3>زمان تعویض خودکار</h3><p>برای تمام فروشگاه‌ها یکسان است. در حالت کاهش حرکتِ دستگاه، بنر ثابت می‌ماند.</p></div><label className={errorField==='timer'&&error?'marketing-invalid':''}>ثانیه<input type="number" min={3} max={30} value={intervalSeconds} onChange={e=>setIntervalSeconds(Number(e.target.value))}/>{errorField==='timer'&&error&&<small className="field-error">{error}</small>}</label><button type="button" onClick={saveTimer} disabled={busy}>ذخیرهٔ زمان</button></section>
+    <section className="card marketing-timer"><div><h3>زمان تعویض خودکار</h3><p>برای تمام فروشگاه‌ها یکسان است. در حالت کاهش حرکتِ دستگاه، بنر ثابت می‌ماند.</p></div><label className={errorField==='timer'&&error?'marketing-invalid':''}>ثانیه<input type="number" min={3} max={30} value={intervalSeconds} onChange={e=>setIntervalSeconds(Number(e.target.value))}/>{errorField==='timer'&&error&&<small className="field-error">{error}</small>}</label><SettingsHistoryActions onUndo={timerHistory.undo} onRedo={timerHistory.redo} onRestore={timerHistory.restore} canUndo={timerHistory.canUndo} canRedo={timerHistory.canRedo} changed={timerHistory.changed}/><button type="button" onClick={()=>setIntervalSeconds(6)}>زمان پیش‌فرض: ۶ ثانیه</button><button type="button" onClick={saveTimer} disabled={busy}>ذخیرهٔ زمان</button></section>
     <div className="marketing-slots">{[1,2,3,4,5].map(n=><button type="button" className={slot===n?'active':''} key={n} onClick={()=>select(n)}>{`جایگاه ${n.toLocaleString('fa-IR')}`}<small>{slides.find(x=>x.slot===n)?.enabled?'نمایش داده می‌شود':slides.some(x=>x.slot===n)?'خاموش':'خالی'}</small></button>)}</div>
     <section className="card marketing-editor"><h3>ویرایش جایگاه {slot.toLocaleString('fa-IR')}</h3>
       {error&&<p className="field-error" role="alert">{error}</p>}{notice&&<p className="success" role="status">{notice}</p>}

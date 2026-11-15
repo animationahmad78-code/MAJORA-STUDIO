@@ -25,5 +25,5 @@ export function useSettingsHistory<T>() {
   const [state, dispatch] = useReducer(reducer<T>, { past: [], present: null, future: [], baseline: null });
   const edit = useCallback((value: SetStateAction<T | null>) => dispatch({ type: 'edit', value }), []);
   const load = useCallback((value: T) => dispatch({ type: 'load', value }), []);
-  return { value: state.present, edit, load, undo: () => dispatch({ type: 'undo' }), redo: () => dispatch({ type: 'redo' }), restore: () => dispatch({ type: 'restore' }), canUndo: state.past.length > 0, canRedo: state.future.length > 0, changed: state.baseline !== null && JSON.stringify(state.present) !== JSON.stringify(state.baseline) };
+  return { value: state.present, edit, load, undo: () => dispatch({ type: 'undo' }), redo: () => dispatch({ type: 'redo' }), restore: () => dispatch({ type: 'restore' }), canUndo: state.past.length > 0, canRedo: state.future.length > 0, changed: state.baseline !== null && state.present !== state.baseline };
 }
