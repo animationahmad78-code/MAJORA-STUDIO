@@ -39,6 +39,13 @@ try {
     Invoke-RestMethod "$base/api$path" -Method Put -WebSession $session -Headers @{'X-CSRF'=$token} -ContentType 'application/json' -Body ($body | ConvertTo-Json -Depth 10 -Compress)
   }
   $null = PostJson '/auth/login' @{username=$adminUser;password=$adminPass} $adminSession $true
+  $support = Invoke-RestMethod "$base/api/admin/majora-support" -WebSession $adminSession
+  if ($support.heading -ne 'درباره ماژورا' -or @($support.links).Count -lt 3) { throw 'Default Majora support content missing' }
+  $support.links[1].enabled = $false
+  $support.links[2].value = '0912-123-4567'
+  $support = PutJson '/admin/majora-support' $support $adminSession
+  $supportPublic = Invoke-RestMethod "$base/api/majora-support"
+  if ($supportPublic.revision -ne $support.revision -or $supportPublic.links[1].enabled -or $supportPublic.links[2].value -ne '0912-123-4567') { throw 'Support content was not updated for merchants' }
   $unknownLoginBlocked = $false
   try { $null = PostJson '/auth/login' @{username="unknown_$id";password='wrong-password'} ([Microsoft.PowerShell.Commands.WebRequestSession]::new()) $true } catch { $unknownLoginBlocked = $_.Exception.Response.StatusCode -eq 401 }
   if (-not $unknownLoginBlocked) { throw 'Unknown login did not return generic unauthorized response' }
@@ -183,6 +190,8 @@ try {
   if ($timer.intervalSeconds -ne 9 -or $merchantTimer.intervalSeconds -ne 9) { throw 'Carousel timer was not shared with merchant' }
   $merchantTimerWrite = Invoke-WebRequest "$base/api/admin/marketing-settings" -Method Put -WebSession $ownerSession -Headers @{'X-CSRF'=$ownerSession.Cookies.GetCookies([uri]$base)['majora.csrf'].Value} -ContentType 'application/json' -Body '{"intervalSeconds":4}' -SkipHttpErrorCheck
   if ($merchantTimerWrite.StatusCode -notin 401,403) { throw 'Merchant could change platform carousel timer' }
+  $merchantSupportWrite = Invoke-WebRequest "$base/api/admin/majora-support" -Method Put -WebSession $ownerSession -Headers @{'X-CSRF'=$ownerSession.Cookies.GetCookies([uri]$base)['majora.csrf'].Value} -ContentType 'application/json' -Body ($support | ConvertTo-Json -Depth 10 -Compress) -SkipHttpErrorCheck
+  if ($merchantSupportWrite.StatusCode -notin 401,403) { throw 'Merchant could change Majora support page' }
   $badSlide = Invoke-WebRequest "$base/api/admin/marketing-slides/1" -Method Put -WebSession $adminSession -Headers @{'X-CSRF'=$adminSession.Cookies.GetCookies([uri]$base)['majora.admin.csrf'].Value} -ContentType 'application/json' -Body (@{altText='بنر آزمون';targetUrl='javascript:alert(1)';linkEnabled=$true;enabled=$true;imageDataUrl=$null}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
   if ($badSlide.StatusCode -ne 400) { throw 'Unsafe marketing slide target was accepted' }
   Add-Type -AssemblyName System.Drawing
@@ -271,6 +280,10 @@ try {
   $brand = Invoke-RestMethod "$base/api/merchant/invoice-brand" -WebSession $ownerSession
   if ($brand.storeName -ne 'کیف و کمربند کلاسیک' -or @($brand.conditions).Count -ne 6 -or -not $brand.logoDataUrl.StartsWith('data:image/png;base64,')) { throw 'Classic invoice brand preset missing' }
   $brand.phone = '051-33662794 | 0910-500-3669'
+  $brand.appearance.template = 'modern'
+  $brand.appearance.palette.primary = '#123456'
+  $brand.appearance.logo.shape = 'none'
+  $brand.appearance.logo.offsetX = 4
   $brand.socialLinks = @(
     @{platform='telegram';text='@CLASSICBAG33662880';enabled=$true},
     @{platform='instagram';text='@CLASSIC_STORE_GALLERY';enabled=$true},
@@ -278,7 +291,7 @@ try {
     @{platform='phone';text='0910-500-3669';enabled=$false}
   )
   $brand = PutJson '/merchant/invoice-brand' $brand $ownerSession
-  if ($brand.phone -ne '051-33662794 | 0910-500-3669' -or @($brand.socialLinks).Count -ne 4 -or $brand.socialLinks[2].platform -ne 'website') { throw 'Merchant could not edit invoice contact details' }
+  if ($brand.phone -ne '051-33662794 | 0910-500-3669' -or @($brand.socialLinks).Count -ne 4 -or $brand.socialLinks[2].platform -ne 'website' -or $brand.appearance.template -ne 'modern' -or $brand.appearance.logo.offsetX -ne 4) { throw 'Merchant could not edit invoice contact details or template' }
   $tooManySocial = $brand | ConvertTo-Json -Depth 20 | ConvertFrom-Json
   $tooManySocial.socialLinks = @($tooManySocial.socialLinks) + @(@{platform='x';text='@example';enabled=$true})
   $socialLimitBlocked = $false
@@ -336,7 +349,8 @@ try {
   $brand.storeName = 'نام جدید فروشگاه'
   $brand = PutJson "/admin/tenants/$($tenant.id)/invoice-brand" @{brand=$brand;reason='آزمون ثبات برند فاکتور قبلی'} $adminSession
   $frozenInvoice = Invoke-RestMethod "$base/api/merchant/invoices/$($invoice.id)" -WebSession $ownerSession
-  if (($frozenInvoice.brandSnapshotJson | ConvertFrom-Json).storeName -ne 'کیف و کمربند کلاسیک') { throw 'Issued invoice lost its brand snapshot' }
+  $frozenBrand = $frozenInvoice.brandSnapshotJson | ConvertFrom-Json
+  if ($frozenBrand.storeName -ne 'کیف و کمربند کلاسیک' -or $frozenBrand.appearance.template -ne 'modern' -or $frozenBrand.appearance.logo.offsetX -ne 4) { throw 'Issued invoice lost its brand or appearance snapshot' }
   $workspace = Invoke-RestMethod "$base/api/merchant/workspace" -WebSession $ownerSession
   if ($workspace.name -ne 'نام جدید فروشگاه') { throw 'Workspace brand did not follow admin edit' }
   $again = PostJson '/merchant/invoices' $invoiceBody $ownerSession

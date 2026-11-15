@@ -564,6 +564,12 @@ namespace Majora.WebApi.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("AppearanceJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValue("");
+
                     b.Property<string>("Card")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -707,6 +713,23 @@ namespace Majora.WebApi.Migrations
                         .IsUnique();
 
                     b.ToTable("InvoiceRevisions");
+                });
+
+            modelBuilder.Entity("Majora.WebApi.MajoraSupportSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ContentJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("MajoraSupportSettings");
                 });
 
             modelBuilder.Entity("Majora.WebApi.MarketingSettings", b =>

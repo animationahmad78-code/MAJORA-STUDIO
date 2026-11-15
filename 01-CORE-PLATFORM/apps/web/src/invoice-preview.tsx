@@ -101,7 +101,7 @@ export function InvoicePreview({ id, close, snapshot }: { id: string; close: () 
     storeName: brandView.storeName, slogan: brandView.slogan, phone: brandView.phone, address: brandView.address,
     card: brandView.card, cardHolder: brandView.cardHolder, note: brandView.note, conditions: brandView.conditions,
     socialTelegram: brandView.socialTelegram, socialInstagram: brandView.socialInstagram, socialContact: brandView.socialContact,
-    socialLinks: brandView.socialLinks
+    socialLinks: brandView.socialLinks, appearance: brandView.appearance
   } : null;
   const receipt: InvoiceReceipt | null = invoice ? {
     id: invoice.id, number: invoice.number, at: invoice.issuedAt,

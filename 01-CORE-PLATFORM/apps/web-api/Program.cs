@@ -219,7 +219,8 @@ using (var scope = app.Services.CreateScope())
                 ("Plans", "MaxPrepayMonths", "INTEGER NOT NULL DEFAULT 6"),
                 ("Plans", "PrepayDiscountsJson", "TEXT NOT NULL DEFAULT '{}'"),
                 ("SubscriptionOrders", "Months", "INTEGER NOT NULL DEFAULT 1"),
-                ("SubscriptionOrders", "TermDiscountPercentSnapshot", "TEXT NOT NULL DEFAULT '0'") })
+                ("SubscriptionOrders", "TermDiscountPercentSnapshot", "TEXT NOT NULL DEFAULT '0'"),
+                ("InvoiceBrands", "AppearanceJson", "TEXT NOT NULL DEFAULT ''") })
             {
                 using var columnsToCheck = connection.CreateCommand();
                 columnsToCheck.CommandText = $"PRAGMA table_info({table})";
@@ -245,6 +246,9 @@ using (var scope = app.Services.CreateScope())
             using var marketingSettings = connection.CreateCommand();
             marketingSettings.CommandText = "CREATE TABLE IF NOT EXISTS MarketingSettings (Id INTEGER NOT NULL PRIMARY KEY, IntervalSeconds INTEGER NOT NULL DEFAULT 6)";
             await marketingSettings.ExecuteNonQueryAsync();
+            using var supportSettings = connection.CreateCommand();
+            supportSettings.CommandText = "CREATE TABLE IF NOT EXISTS MajoraSupportSettings (Id INTEGER NOT NULL PRIMARY KEY, ContentJson TEXT NOT NULL, UpdatedAt TEXT NOT NULL)";
+            await supportSettings.ExecuteNonQueryAsync();
             foreach (var sql in new[] {
                 "CREATE TABLE IF NOT EXISTS Announcements (Id TEXT NOT NULL PRIMARY KEY, Title TEXT NOT NULL, Body TEXT NOT NULL, Alignment TEXT NOT NULL, FontSize INTEGER NOT NULL, FontId INTEGER NULL, ImageContentType TEXT NULL, ImageBytes BLOB NULL, CreatedAt TEXT NOT NULL, UpdatedAt TEXT NOT NULL)",
                 "CREATE TABLE IF NOT EXISTS AnnouncementReads (AnnouncementId TEXT NOT NULL, UserId TEXT NOT NULL, ReadAt TEXT NOT NULL, PRIMARY KEY (AnnouncementId, UserId))",
@@ -317,7 +321,16 @@ static Cheque NewCheque(ChequeRequest body, Guid tid, Guid? invoiceId = null) =>
     BeneficiaryNationalId = body.BeneficiaryNationalId?.Trim() ?? "", RegistrationStatus = body.RegistrationStatus,
     Note = body.Note?.Trim() ?? "", ShowDetails = body.ShowDetails, ShowImage = body.ShowImage
 };
-static async Task<bool> Active(MajoraDb db, Guid tenantId) => await db.Tenants.AnyAsync(t => t.Id == tenantId && t.Enabled) && await db.Subscriptions.AnyAsync(s => s.TenantId == tenantId && (s.PaymentStatus == "paid" || s.PaymentStatus == "trial") && s.StartsAt <= DateTime.UtcNow && s.EndsAt > DateTime.UtcNow);
+static async Task<bool> Active(MajoraDb db, Guid tenantId)
+{
+    // Compare against one captured instant. SQLite's SQL-side now has only
+    // millisecond precision while freshly stored .NET timestamps have ticks;
+    // that mismatch can leave a just-approved subscription locked briefly.
+    var now = DateTime.UtcNow;
+    return await db.Tenants.AnyAsync(t => t.Id == tenantId && t.Enabled) &&
+        await db.Subscriptions.AnyAsync(s => s.TenantId == tenantId &&
+            (s.PaymentStatus == "paid" || s.PaymentStatus == "trial") && s.StartsAt <= now && s.EndsAt > now);
+}
 static string AuthScheme(string panel) => panel == "admin" ? "MajoraAdmin" : CookieAuthenticationDefaults.AuthenticationScheme;
 static async Task RevokeUserSessions(MajoraDb db, Guid userId)
 {
@@ -364,6 +377,8 @@ static async Task<AppUser?> AuthenticatedAccount(MajoraDb db, HttpContext c, str
 }
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok", version = "web-foundation-1" }));
+app.MapGet("/api/majora-support", async (MajoraDb db) => Results.Ok(MajoraSupportContent.Read(
+    await db.MajoraSupportSettings.AsNoTracking().Where(x => x.Id == 1).Select(x => x.ContentJson).SingleOrDefaultAsync())));
 app.MapPost("/api/auth/login", async (LoginRequest body, MajoraDb db, IPasswordHasher<AppUser> hasher, HttpContext ctx) =>
 {
     if (string.IsNullOrWhiteSpace(body.Username) || string.IsNullOrWhiteSpace(body.Password))
@@ -485,6 +500,24 @@ app.MapPost("/api/auth/logout-all", async (MajoraDb db, HttpContext c) =>
 });
 
 var admin = app.MapGroup("/api/admin").RequireAuthorization(p => p.AddAuthenticationSchemes("MajoraAdmin").RequireRole("platform_admin"));
+admin.MapGet("/majora-support", async (MajoraDb db) => Results.Ok(MajoraSupportContent.Read(
+    await db.MajoraSupportSettings.AsNoTracking().Where(x => x.Id == 1).Select(x => x.ContentJson).SingleOrDefaultAsync())));
+admin.MapPut("/majora-support", async (SupportContent body, MajoraDb db, HttpContext c) =>
+{
+    var invalid = MajoraSupportContent.Validate(body); if (invalid is not null) return Fail(invalid);
+    var settings = await db.MajoraSupportSettings.SingleOrDefaultAsync(x => x.Id == 1);
+    if (settings is null) { settings = new MajoraSupportSettings(); db.MajoraSupportSettings.Add(settings); }
+    var old = MajoraSupportContent.Read(settings.ContentJson);
+    if (body.Revision != old.Revision) return Fail("صفحهٔ ماژورا در جای دیگری تغییر کرده است؛ صفحه را تازه کنید.", 409);
+    var saved = body with { Revision = old.Revision + 1 };
+    settings.ContentJson = MajoraSupportContent.Serialize(saved);
+    settings.UpdatedAt = DateTime.UtcNow;
+    Audit(db, c.User, null, "majora-support.update", "majora-support", Guid.Empty,
+        JsonSerializer.Serialize(new { oldRevision = old.Revision, saved.Revision,
+            oldLinks = old.Links.Count, newLinks = saved.Links.Count }));
+    await db.SaveChangesAsync();
+    return Results.Ok(saved);
+});
 admin.MapGet("/marketing-slides", async (MajoraDb db) =>
 {
     var slides = await db.MarketingSlides.AsNoTracking().OrderBy(x => x.Slot).ToListAsync();

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, type InvoiceBrand, type InvoiceSocialLink, type Tenant } from './api';
 import { prepareImage } from './image-upload';
+import { InvoiceAppearanceEditor } from './invoice-appearance-editor';
 
 const socialPlatforms: { value: InvoiceSocialLink['platform']; label: string }[] = [
   { value: 'telegram', label: 'تلگرام' }, { value: 'instagram', label: 'اینستاگرام' },
@@ -44,6 +45,7 @@ export function InvoiceBrandSettings({ editable, tenantId, onSaved }: { editable
           {editable && <label>جایگزینی لوگو<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => void image(e.target.files?.[0])}/></label>}</div>
           <div className="form-grid"><label>نام فروشگاه {!editable && '🔒'}<input value={profile.storeName} onChange={e => update('storeName', e.target.value)} maxLength={200} disabled={!editable} required/></label><label>شعار {!editable && '🔒'}<input value={profile.slogan} onChange={e => update('slogan', e.target.value)} disabled={!editable}/></label><label>تلفن‌ها<input value={profile.phone} onChange={e => update('phone', e.target.value)} /></label><label>نشانی<input value={profile.address} onChange={e => update('address', e.target.value)} /></label><label>شماره کارت<input dir="ltr" value={profile.card} onChange={e => update('card', e.target.value)} /></label><label>نام صاحب کارت<input value={profile.cardHolder} onChange={e => update('cardHolder', e.target.value)} /></label></div></div>
       </section>
+      <InvoiceAppearanceEditor brand={profile} onChange={appearance => setProfile(current => current ? { ...current, appearance } : current)}/>
       <section className="card"><div className="card-head"><h2>متن‌ها و شرایط</h2></div><label>پیام زیر شماره کارت<textarea value={profile.note} onChange={e => update('note', e.target.value)} /></label>
         {profile.conditions.map((condition, index) => <div className="condition-field" key={index}><label>بند {index + 1}<textarea value={condition} onChange={e => setProfile(p => p ? { ...p, conditions: p.conditions.map((x, i) => i === index ? e.target.value : x) } : p)} /></label><button type="button" onClick={() => setProfile(p => p ? { ...p, conditions: p.conditions.filter((_, i) => i !== index) } : p)}>حذف بند</button></div>)}
         {profile.conditions.length < 12 && <button type="button" onClick={() => setProfile(p => p ? { ...p, conditions: [...p.conditions, ''] } : p)}>افزودن بند</button>}

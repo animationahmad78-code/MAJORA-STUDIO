@@ -1,4 +1,5 @@
 import { formatRial } from '@majora/domain';
+import type { CSSProperties } from 'react';
 import type { InvoiceReceipt } from '@majora/database';
 import { siInstagram, siTelegram, siWhatsapp, siX } from 'simple-icons';
 import baleIcon from './assets/social-icons/bale.svg';
@@ -11,6 +12,7 @@ export type InvoiceBrand = {
   storeName: string; slogan: string; phone: string; address: string; card: string; cardHolder: string;
   note: string; conditions: string[]; socialTelegram: string; socialInstagram: string; socialContact: string;
   socialLinks?: { platform: string; text: string; enabled: boolean }[];
+  appearance?: { template: string; palette: { primary: string; accent: string; surface: string; text: string; border: string }; logo: { size: number; offsetX: number; offsetY: number; shape: string; width: number; height: number; radius: number; color: string; opacity: number } };
 };
 type Props = { brand: InvoiceBrand; receipt: InvoiceReceipt; mono: boolean; paper: PaperSize; logo: string; chequePhoto?: string; revisionLabel?: string };
 
@@ -82,6 +84,17 @@ export function pageLines<T extends { name: string }>(lines: T[], paper: PaperSi
 }
 
 export function InvoiceDocument({ brand, receipt, mono, paper, logo, chequePhoto, revisionLabel }: Props) {
+  const appearance = brand.appearance;
+  const logoStyle = appearance?.logo;
+  const paperStyle = appearance ? {
+    '--inv-primary': appearance.palette.primary, '--inv-accent': appearance.palette.accent,
+    '--inv-surface': appearance.palette.surface, '--inv-text': appearance.palette.text,
+    '--inv-border': appearance.palette.border,
+    '--inv-logo-width': `${logoStyle?.width ?? 145}px`, '--inv-logo-height': `${logoStyle?.height ?? 145}px`,
+    '--inv-logo-radius': logoStyle?.shape === 'circle' ? '50%' : logoStyle?.shape === 'square' ? '0px' : `${logoStyle?.radius ?? 0}px`,
+    '--inv-logo-background': logoStyle?.shape === 'none' ? 'transparent' : `${logoStyle?.color ?? '#ffffff'}${Math.round((logoStyle?.opacity ?? 100) * 2.55).toString(16).padStart(2, '0')}`,
+    '--inv-logo-image-size': `${logoStyle?.size ?? 118}px`, '--inv-logo-x': `${logoStyle?.offsetX ?? 0}px`, '--inv-logo-y': `${logoStyle?.offsetY ?? 0}px`
+  } as CSSProperties : undefined;
   const returned = receipt.returnedRial ?? 0;
   const refunded = receipt.refundedRial ?? 0;
   const netTotal = receipt.totalRial - returned;
@@ -99,7 +112,7 @@ export function InvoiceDocument({ brand, receipt, mono, paper, logo, chequePhoto
     { platform: 'instagram', text: brand.socialInstagram, enabled: true },
     { platform: 'telegram', text: brand.socialContact, enabled: true }
   ];
-  return <div className={`invoice-document ${paper} ${mono ? 'mono' : ''}`} dir="rtl">
+  return <div className={`invoice-document ${paper} ${mono ? 'mono' : ''} ${appearance ? `template-${appearance.template}` : 'legacy-template'}`} style={paperStyle} dir="rtl">
     {chunks.map((lines, pageIndex) => {
       const last = pageIndex === chunks.length - 1;
       const before = chunks.slice(0, pageIndex).reduce((sum, chunk) => sum + chunk.length, 0);
@@ -108,7 +121,7 @@ export function InvoiceDocument({ brand, receipt, mono, paper, logo, chequePhoto
         Math.floor(freeRowHeight / (paper === 'a4' ? 30 : 23)))) : 0;
       return <section className="invoice-paper" data-invoice-page key={pageIndex} aria-label={`${proforma ? 'پیش‌فاکتور' : 'فاکتور'} ${receipt.number}، صفحه ${pageIndex + 1}`}>
         <header className="inv-header">
-          <div className="inv-logo"><img src={logo} alt="نشان فروشگاه"/></div>
+          <div className={`inv-logo ${logoStyle?.shape === 'none' ? 'inv-logo-bare' : ''}`}><img src={logo} alt="نشان فروشگاه"/></div>
           <div className="inv-identity"><h2>{brand.storeName}</h2><strong>{brand.slogan}</strong>
             <div className="inv-phones" dir="ltr">{brand.phone.split('|').map((phone, i) => <span key={i}>☎ {phone.trim()}</span>)}</div>
             <p>◆ {brand.address}</p></div>

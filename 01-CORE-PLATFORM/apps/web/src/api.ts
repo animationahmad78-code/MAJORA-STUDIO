@@ -10,13 +10,13 @@ export const refundDue = (invoice: Invoice) => invoice.paymentStatus === 'profor
 export type Plan = { id: string; name: string; description: string; featuresJson: string; monthlyRial: number; maxUsers: number; maxDevices: number; maxPrepayMonths: number; prepayDiscountsJson: string; enabled: boolean };
 export type Tenant = { id: string; name: string; slug: string; enabled: boolean; brandColor: string; logoUrl?: string; accessActive?: boolean; subscriptionStatus?: string; subscription?: { id: string; planId: string; startsAt: string; endsAt: string; paymentStatus: string; priceRialSnapshot: number }; activeSubscription?: { id: string; planId: string; startsAt: string; endsAt: string; paymentStatus: string; priceRialSnapshot: number } };
 export type InvoiceSocialLink = { platform: 'telegram' | 'instagram' | 'whatsapp' | 'bale' | 'rubika' | 'eitaa' | 'linkedin' | 'x' | 'website' | 'phone'; text: string; enabled: boolean };
-export type InvoiceBrand = { revision: number; storeName: string; slogan: string; phone: string; address: string; card: string; cardHolder: string; note: string; conditions: string[]; socialTelegram: string; socialInstagram: string; socialContact: string; socialLinks: InvoiceSocialLink[]; logoDataUrl: string | null };
+export type InvoiceBrand = { revision: number; storeName: string; slogan: string; phone: string; address: string; card: string; cardHolder: string; note: string; conditions: string[]; socialTelegram: string; socialInstagram: string; socialContact: string; socialLinks: InvoiceSocialLink[]; logoDataUrl: string | null; appearance: import('./invoice-appearance').InvoiceAppearance };
 type Panel = 'admin' | 'merchant';
 function activePanel(): Panel { return sessionStorage.getItem('majora.panel') === 'admin' ? 'admin' : 'merchant'; }
 function panelFor(path: string): Panel { return path.startsWith('/admin') ? 'admin' : path.startsWith('/merchant') ? 'merchant' : activePanel(); }
 function csrf(panel: Panel) { const name = panel === 'admin' ? 'majora.admin.csrf=' : 'majora.csrf='; return document.cookie.split('; ').find(x => x.startsWith(name))?.slice(name.length) ?? ''; }
 export class ApiError extends Error {
-  constructor(message: string, public readonly status: number, public readonly errorCode?: string, public readonly correlationId?: string) { super(message); }
+  constructor(message: string, public readonly status: number, public readonly errorCode?: string, public readonly correlationId?: string, public readonly fieldErrors?: Record<string, string[]>) { super(message); }
 }
 async function request(response: () => Promise<Response>): Promise<Response> {
   try { return await response(); }
@@ -47,11 +47,12 @@ export async function api<T>(path: string, method = 'GET', data?: unknown, optio
     }
   }
   if (!response.ok) {
-    const json = await response.json().catch(() => ({})) as { error?: string; message?: string; errorCode?: string; correlationId?: string };
+    const json = await response.json().catch(() => ({})) as { error?: string; message?: string; errorCode?: string; correlationId?: string; fieldErrors?: Record<string, string[]>; errors?: Record<string, string[]> };
     if (response.status === 401 && path !== '/auth/me') window.dispatchEvent(new Event('majora:session-changed'));
     const message = json.error ?? json.message ?? (response.status === 403 ? 'برای این عملیات دسترسی ندارید.' : `خطای ${response.status}`);
-    if (method !== 'GET' && !options?.silentError) window.dispatchEvent(new CustomEvent('majora:action-error', { detail: message }));
-    throw new ApiError(message, response.status, json.errorCode, json.correlationId ?? response.headers.get('X-Correlation-ID') ?? undefined);
+    const fields = json.fieldErrors ?? json.errors;
+    if (method !== 'GET' && !options?.silentError) window.dispatchEvent(new CustomEvent('majora:action-error', { detail: { message, fields } }));
+    throw new ApiError(message, response.status, json.errorCode, json.correlationId ?? response.headers.get('X-Correlation-ID') ?? undefined, fields);
   }
   if (path === '/auth/logout' || path === '/auth/logout-all') {
     sessionChanged(panel);

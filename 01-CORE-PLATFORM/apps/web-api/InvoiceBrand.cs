@@ -1,26 +1,39 @@
 using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Majora.WebApi;
 
 public sealed record InvoiceSocialLink(string Platform, string Text, bool Enabled);
+public sealed record InvoicePalette(string Primary, string Accent, string Surface, string Text, string Border);
+public sealed record InvoiceLogoStyle(int Size, int OffsetX, int OffsetY, string Shape, int Width, int Height, int Radius, string Color, int Opacity);
+public sealed record InvoiceVariant(InvoicePalette Palette, InvoiceLogoStyle Logo);
+public sealed record InvoiceAppearance(string Template, InvoicePalette Palette, InvoiceLogoStyle Logo,
+    Dictionary<string, InvoiceVariant>? Variants = null);
 
 public sealed record InvoiceBrandView(
     int Revision, string StoreName, string Slogan, string Phone, string Address,
     string Card, string CardHolder, string Note, List<string> Conditions,
     string SocialTelegram, string SocialInstagram, string SocialContact, string? LogoDataUrl,
-    List<InvoiceSocialLink> SocialLinks);
+    List<InvoiceSocialLink> SocialLinks, InvoiceAppearance Appearance);
 
 public sealed record InvoiceBrandUpdate(
     int Revision, string StoreName, string Slogan, string Phone, string Address,
     string Card, string CardHolder, string Note, List<string> Conditions,
     string SocialTelegram, string SocialInstagram, string SocialContact, string? LogoDataUrl,
-    List<InvoiceSocialLink>? SocialLinks = null);
+    List<InvoiceSocialLink>? SocialLinks = null, InvoiceAppearance? Appearance = null);
 
 public static class InvoiceBrand
 {
     private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+    public static InvoiceAppearance DefaultAppearance => new("classic", new("#082d60", "#c99135", "#eaf4fc", "#082a55", "#82b8e8"),
+        new(118, 0, 0, "none", 145, 145, 18, "#082d60", 100));
+    public static InvoiceAppearance ReadAppearance(string? json)
+    {
+        try { return string.IsNullOrWhiteSpace(json) ? DefaultAppearance : JsonSerializer.Deserialize<InvoiceAppearance>(json, WebJson) ?? DefaultAppearance; }
+        catch (JsonException) { return DefaultAppearance; }
+    }
 
     public static InvoiceBrandProfile Create(Guid tenantId, string tenantName, bool classicPreset, string? webRoot)
     {
@@ -72,7 +85,8 @@ public static class InvoiceBrand
         return new(profile.Revision, profile.StoreName, profile.Slogan, profile.Phone, profile.Address,
             profile.Card, profile.CardHolder, profile.Note,
             JsonSerializer.Deserialize<List<string>>(profile.ConditionsJson) ?? [],
-            profile.SocialTelegram, profile.SocialInstagram, profile.SocialContact, profile.LogoDataUrl, socialLinks);
+            profile.SocialTelegram, profile.SocialInstagram, profile.SocialContact, profile.LogoDataUrl, socialLinks,
+            ReadAppearance(profile.AppearanceJson));
     }
 
     public static string Snapshot(InvoiceBrandProfile profile) => JsonSerializer.Serialize(View(profile), WebJson);
@@ -95,8 +109,27 @@ public static class InvoiceBrand
             return "حداکثر چهار راه ارتباطی با نوع و متن معتبر وارد کنید.";
         if (!string.IsNullOrEmpty(input.LogoDataUrl) && !IsValidLogo(input.LogoDataUrl))
             return "لوگو معتبر نیست. تصویر PNG، JPEG یا WebP دیگری انتخاب کنید.";
+        if (input.Appearance is not null && !ValidAppearance(input.Appearance))
+            return "تنظیمات قالب، رنگ یا جایگاه لوگو معتبر نیست. مقادیر را بررسی کنید.";
         return null;
     }
+
+    private static bool ValidAppearance(InvoiceAppearance a) => a is not null &&
+        a.Template is "classic" or "modern" or "minimal" or "editorial" or "ledger" &&
+        ValidPalette(a.Palette) && ValidLogo(a.Logo) &&
+        (a.Variants is null || a.Variants.Count <= 5 && a.Variants.All(x =>
+            x.Key is "classic" or "modern" or "minimal" or "editorial" or "ledger" &&
+            x.Value is not null && ValidPalette(x.Value.Palette) && ValidLogo(x.Value.Logo)));
+
+    private static bool ValidPalette(InvoicePalette? p) => p is not null &&
+        new[] { p.Primary, p.Accent, p.Surface, p.Text, p.Border }.All(ValidColor);
+    private static bool ValidLogo(InvoiceLogoStyle? l) => l is not null && l.Size is >= 40 and <= 140 &&
+        l.OffsetX is >= -20 and <= 20 && l.OffsetY is >= -20 and <= 20 &&
+        l.Shape is "none" or "circle" or "square" or "rectangle" &&
+        l.Width is >= 80 and <= 160 && l.Height is >= 80 and <= 145 &&
+        l.Radius is >= 0 and <= 90 && ValidColor(l.Color) && l.Opacity is >= 0 and <= 100;
+
+    private static bool ValidColor(string? value) => value is not null && Regex.IsMatch(value, "^#[0-9a-fA-F]{6}$", RegexOptions.CultureInvariant);
 
     private static readonly HashSet<string> AllowedPlatforms = ["telegram", "instagram", "whatsapp", "bale", "rubika", "eitaa", "linkedin", "x", "website", "phone"];
 
@@ -130,6 +163,7 @@ public static class InvoiceBrand
         target.SocialContact = input.SocialContact.Trim(); target.LogoDataUrl = input.LogoDataUrl;
         if (input.SocialLinks is not null)
             target.SocialLinksJson = JsonSerializer.Serialize(input.SocialLinks.Select(x => x with { Text = x.Text.Trim() }), WebJson);
+        if (input.Appearance is not null) target.AppearanceJson = JsonSerializer.Serialize(input.Appearance, WebJson);
         target.Revision++; target.UpdatedAt = DateTime.UtcNow;
     }
 }
