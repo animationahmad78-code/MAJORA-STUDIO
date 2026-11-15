@@ -6,7 +6,7 @@ import './majora-about.css';
 
 export type SupportItem = { id: string; title: string; description: string; icon: string; enabled: boolean };
 export type SupportLink = { id: string; label: string; value: string; url: string; icon: string; enabled: boolean };
-export type SupportContent = { revision: number; heading: string; heroTitle: string; description: string; logoDataUrl: string | null; bannerDataUrl: string | null; showHero: boolean; showBenefits: boolean; showAudiences: boolean; benefits: SupportItem[]; audiences: SupportItem[]; links: SupportLink[] };
+export type SupportContent = { revision: number; heading: string; heroTitle: string; description: string; logoDataUrl: string | null; bannerDataUrl: string | null; logoSize?: number; logoOffsetX?: number; logoOffsetY?: number; showHero: boolean; showBenefits: boolean; showAudiences: boolean; benefits: SupportItem[]; audiences: SupportItem[]; links: SupportLink[] };
 
 export const defaultSupportContent: SupportContent = {
   revision: 1, heading: 'درباره ماژورا', heroTitle: 'ماژورا، یار هوشمند کسب‌وکارها',
@@ -47,6 +47,7 @@ const paths: Record<string, string> = {
 };
 
 export function SupportIcon({ icon }: { icon: string }) {
+  if (/^data:image\/(png|webp|jpeg);base64,/.test(icon)) return <img className="majora-symbol" src={icon} alt="" aria-hidden="true"/>;
   const image = icon === 'bale' ? baleIcon : icon === 'rubika' ? rubikaIcon : icon === 'eitaa' ? eitaaIcon : null;
   if (image) return <img className="majora-symbol" src={image} alt="" aria-hidden="true"/>;
   const social = icon === 'instagram' ? siInstagram.path : icon === 'telegram' ? siTelegram.path : icon === 'whatsapp' ? siWhatsapp.path : null;
@@ -55,12 +56,12 @@ export function SupportIcon({ icon }: { icon: string }) {
 
 export function MajoraAbout({ onBack, logo = '/brand/majora-logo.png', content = defaultSupportContent }: { onBack: () => void; logo?: string; content?: SupportContent }) {
   const activeLinks = content.links.filter(link => link.enabled);
-  const site = activeLinks.find(link => link.icon === 'website');
+  const site = activeLinks.find(link => link.id === 'site' || link.icon === 'website');
   const contacts = activeLinks.filter(link => link !== site);
   return <section className="majora-about" dir="rtl" aria-label="درباره ماژورا">
     <header className="majora-about-head"><h1>{content.heading}</h1><button onClick={onBack} aria-label="بازگشت">‹</button></header>
     {content.showHero && <div className="majora-about-hero">
-      <div className="majora-about-copy"><img src={content.logoDataUrl || logo} alt="لوگوی MAJORA ماژورا"/><h2>{content.heroTitle}</h2><p>{content.description}</p></div>
+      <div className="majora-about-copy"><img src={content.logoDataUrl || logo} alt="لوگوی MAJORA ماژورا" style={{ transform: `translate(${content.logoOffsetX ?? 0}px,${content.logoOffsetY ?? 0}px) scale(${(content.logoSize ?? 100) / 100})`, transformOrigin: 'center' }}/><h2>{content.heroTitle}</h2><p>{content.description}</p></div>
       <div className="majora-visual" aria-hidden="true">{content.bannerDataUrl ? <img className="majora-custom-banner" src={content.bannerDataUrl} alt=""/> : <><div className="majora-orbit"/><div className="majora-phone"><div className="majora-phone-camera"/><div className="majora-phone-screen"><strong>◈ MAJORA</strong><div className="majora-screen-chart"><span/><span/><span/><span/><span/><span/></div><div className="majora-screen-line"/><div className="majora-screen-line short"/><div className="majora-screen-tile"/><div className="majora-screen-tile"/></div></div><span className="majora-float float-chart">▂ ▅ ▇</span><span className="majora-float float-doc">▤</span><span className="majora-float float-gear">⚙</span></>}</div>
     </div>}
     {content.showBenefits && content.benefits.some(item => item.enabled) && <div className="majora-benefits">{content.benefits.filter(item => item.enabled).map((item, index) => <article key={item.id}><span className={`majora-benefit-icon ${['mint','blue','amber','violet'][index % 4]}`} aria-hidden="true"><SupportIcon icon={item.icon}/></span><div><h3>{item.title}</h3><p>{item.description}</p></div></article>)}</div>}

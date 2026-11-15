@@ -5,9 +5,9 @@ using System.Text.RegularExpressions;
 
 namespace Majora.WebApi;
 
-public sealed record InvoiceSocialLink(string Platform, string Text, bool Enabled);
+public sealed record InvoiceSocialLink(string Platform, string Text, bool Enabled, string? IconDataUrl = null);
 public sealed record InvoicePalette(string Primary, string Accent, string Surface, string Text, string Border);
-public sealed record InvoiceLogoStyle(int Size, int OffsetX, int OffsetY, string Shape, int Width, int Height, int Radius, string Color, int Opacity);
+public sealed record InvoiceLogoStyle(int Size, int OffsetX, int OffsetY, string Shape, int Width, int Height, int Radius, string Color, int Opacity, int BackgroundOffsetX = 0, int BackgroundOffsetY = 0);
 public sealed record InvoiceVariant(InvoicePalette Palette, InvoiceLogoStyle Logo);
 public sealed record InvoiceAppearance(string Template, InvoicePalette Palette, InvoiceLogoStyle Logo,
     Dictionary<string, InvoiceVariant>? Variants = null);
@@ -105,7 +105,8 @@ public static class InvoiceBrand
             input.Conditions.Any(x => x is null || x.Length > 1500)) return "متن فاکتور بیش از حد مجاز است.";
         if (input.SocialLinks is { Count: > 4 } || input.SocialLinks?.Any(x => x is null ||
             !AllowedPlatforms.Contains(x.Platform) || x.Text is null || x.Text.Length > 90 ||
-            (x.Enabled && string.IsNullOrWhiteSpace(x.Text))) == true)
+            (x.Enabled && string.IsNullOrWhiteSpace(x.Text)) ||
+            (x.IconDataUrl is not null && !ProductPhotos.TryDecode(x.IconDataUrl, out _, out _))) == true)
             return "حداکثر چهار راه ارتباطی با نوع و متن معتبر وارد کنید.";
         if (!string.IsNullOrEmpty(input.LogoDataUrl) && !IsValidLogo(input.LogoDataUrl))
             return "لوگو معتبر نیست. تصویر PNG، JPEG یا WebP دیگری انتخاب کنید.";
@@ -125,6 +126,7 @@ public static class InvoiceBrand
         new[] { p.Primary, p.Accent, p.Surface, p.Text, p.Border }.All(ValidColor);
     private static bool ValidLogo(InvoiceLogoStyle? l) => l is not null && l.Size is >= 40 and <= 140 &&
         l.OffsetX is >= -20 and <= 20 && l.OffsetY is >= -20 and <= 20 &&
+        l.BackgroundOffsetX is >= -20 and <= 20 && l.BackgroundOffsetY is >= -20 and <= 20 &&
         l.Shape is "none" or "circle" or "square" or "rectangle" &&
         l.Width is >= 80 and <= 160 && l.Height is >= 80 and <= 145 &&
         l.Radius is >= 0 and <= 90 && ValidColor(l.Color) && l.Opacity is >= 0 and <= 100;

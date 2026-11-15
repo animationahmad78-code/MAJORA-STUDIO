@@ -80,9 +80,11 @@
 @media(max-width:700px) { .invoice-preview-scroll .invoice-document { justify-content:start; } }
 @media print { .invoice-paper { box-shadow:none;page-break-after:always;border-radius:0; } .invoice-document { display:block; } }
 .invoice-document:not(.legacy-template) .invoice-paper{color:var(--inv-text);border-color:var(--inv-border)}
-.invoice-document:not(.legacy-template) .inv-logo{width:var(--inv-logo-width);height:var(--inv-logo-height);min-width:0;border:0;border-radius:var(--inv-logo-radius);background:var(--inv-logo-background);box-shadow:none;overflow:visible}
-.invoice-document:not(.legacy-template) .inv-logo img{width:var(--inv-logo-image-size);height:var(--inv-logo-image-size);max-width:none;max-height:none;object-fit:contain;transform:translate(var(--inv-logo-x),var(--inv-logo-y))}
-.invoice-document:not(.legacy-template) .inv-logo-bare{background:transparent}
+.invoice-document:not(.legacy-template) .inv-logo{width:var(--inv-logo-width);height:var(--inv-logo-height);min-width:0;border:0;background:transparent;box-shadow:none;overflow:visible;position:relative}
+.invoice-document:not(.legacy-template) .inv-logo::before{content:"";position:absolute;inset:0;border-radius:var(--inv-logo-radius);background:var(--inv-logo-background);transform:translate(var(--inv-logo-bg-x),var(--inv-logo-bg-y));z-index:0}
+.invoice-document:not(.legacy-template) .inv-logo img{width:var(--inv-logo-image-size);height:var(--inv-logo-image-size);max-width:none;max-height:none;object-fit:contain;transform:translate(var(--inv-logo-x),var(--inv-logo-y));position:relative;z-index:1}
+.invoice-document:not(.legacy-template) .inv-logo-bare::before{display:none}
+.inv-social-custom-icon{width:20px;height:20px;object-fit:contain;flex:none}
 .invoice-document:not(.legacy-template) .inv-identity h2,.invoice-document:not(.legacy-template) .inv-identity>strong,.invoice-document:not(.legacy-template) .inv-phones{color:var(--inv-primary)}
 .invoice-document:not(.legacy-template) .inv-payment,.invoice-document:not(.legacy-template) .inv-grand{background:var(--inv-accent);color:white}
 .invoice-document:not(.legacy-template) .inv-note,.invoice-document:not(.legacy-template) .inv-table th,.invoice-document:not(.legacy-template) .inv-conditions h3{background:var(--inv-primary);color:white}

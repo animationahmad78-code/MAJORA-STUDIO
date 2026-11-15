@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react';
 import { api, type InvoiceBrand, type InvoiceSocialLink, type Tenant } from './api';
 import { prepareImage } from './image-upload';
 import { InvoiceAppearanceEditor } from './invoice-appearance-editor';
+import { defaultInvoiceAppearance } from './invoice-appearance';
+import { useSettingsHistory } from './use-settings-history';
+import { SettingsHistoryActions } from './settings-history-actions';
+import { CustomIconInput } from './custom-icon-input';
+import { ErrorDialog } from './error-dialog';
 
 const socialPlatforms: { value: InvoiceSocialLink['platform']; label: string }[] = [
   { value: 'telegram', label: 'تلگرام' }, { value: 'instagram', label: 'اینستاگرام' },
@@ -12,13 +17,16 @@ const socialPlatforms: { value: InvoiceSocialLink['platform']; label: string }[]
 ];
 
 export function InvoiceBrandSettings({ editable, tenantId, onSaved }: { editable: boolean; tenantId?: string; onSaved?: () => void }) {
-  const [profile, setProfile] = useState<InvoiceBrand | null>(null);
+  const history = useSettingsHistory<InvoiceBrand>();
+  const profile = history.value, setProfile = history.edit;
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [dialog, setDialog] = useState('');
+  const fail = (message: string) => { setError(message); setDialog(message); };
   const [notice, setNotice] = useState('');
   const path = tenantId ? `/admin/tenants/${tenantId}/invoice-brand` : '/merchant/invoice-brand';
-  useEffect(() => { setProfile(null); setError(''); api<InvoiceBrand>(path).then(setProfile).catch(e => setError(e.message)); }, [path]);
+  useEffect(() => { setError(''); api<InvoiceBrand>(path).then(history.load).catch(e => setError(e.message)); }, [path]);
   const update = (key: keyof InvoiceBrand, value: string) => setProfile(p => p ? { ...p, [key]: value } : p);
   const updateSocial = (index: number, changes: Partial<InvoiceSocialLink>) => setProfile(p => p ? {
     ...p, socialLinks: (p.socialLinks ?? []).map((link, i) => i === index ? { ...link, ...changes } : link)
@@ -27,17 +35,19 @@ export function InvoiceBrandSettings({ editable, tenantId, onSaved }: { editable
     if (!file) return;
     try {
       update('logoDataUrl', await prepareImage(file)); setError('');
-    } catch (e) { setError(e instanceof Error ? e.message : 'خواندن فایل لوگو انجام نشد؛ فایل دیگری انتخاب کنید.'); }
+    } catch (e) { fail(e instanceof Error ? e.message : 'خواندن فایل لوگو انجام نشد؛ فایل دیگری انتخاب کنید.'); }
   };
   if (!profile) return <div className="card">{error || 'در حال دریافت تنظیمات فاکتور…'}</div>;
   return <div className="brand-settings">
     <div className="page-intro"><h2>هویت و قالب فاکتور</h2><p>تغییرات روی فاکتورهای بعدی اعمال می‌شوند؛ فاکتورهای صادرشده همان مشخصات زمان صدور را حفظ می‌کنند.</p></div>
     {!editable && <div className="brand-locked" role="note"><span aria-hidden="true">🔒</span> نام، شعار و لوگوی اصلی توسط ماژورا مدیریت می‌شوند. تلفن، نشانی، کارت، شرایط و راه‌های ارتباطی فاکتور را می‌توانید ویرایش کنید.</div>}
+    <SettingsHistoryActions onUndo={history.undo} onRedo={history.redo} onRestore={history.restore} canUndo={history.canUndo} canRedo={history.canRedo} changed={history.changed}/>
+    <button type="button" onClick={() => setProfile(current => current ? { ...current, appearance: defaultInvoiceAppearance } : current)}>بازگشت طرح و رنگ فاکتور به پیش‌فرض</button>
     {error && <div className="field-error" role="alert">{error}</div>}{notice && <div className="toast success" role="status">{notice}</div>}
     <form onSubmit={async e => {
       e.preventDefault(); setBusy(true); setError(''); setNotice('');
-      try { setProfile(await api<InvoiceBrand>(path, 'PUT', tenantId ? { brand: profile, reason } : profile)); setReason(''); onSaved?.(); setNotice('قالب فاکتور ذخیره شد.'); }
-      catch (err) { setError(err instanceof Error ? err.message : 'ذخیره انجام نشد.'); }
+      try { history.load(await api<InvoiceBrand>(path, 'PUT', tenantId ? { brand: profile, reason } : profile)); setReason(''); onSaved?.(); setNotice('قالب فاکتور ذخیره شد.'); }
+      catch (err) { fail(err instanceof Error ? err.message : 'ذخیره انجام نشد.'); }
       finally { setBusy(false); }
     }}>
       <section className="card"><div className="card-head"><h2>نشان و مشخصات فروشگاه</h2><small>نسخه {profile.revision}</small></div>
@@ -56,12 +66,14 @@ export function InvoiceBrandSettings({ editable, tenantId, onSaved }: { editable
           <label className="check-label"><input type="checkbox" checked={link.enabled} onChange={e => updateSocial(index, { enabled: e.target.checked })}/>نمایش</label>
           <label>نوع<select value={link.platform} onChange={e => updateSocial(index, { platform: e.target.value as InvoiceSocialLink['platform'] })}>{socialPlatforms.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
           <label>شناسه یا نشانی<input dir="auto" maxLength={90} value={link.text} onChange={e => updateSocial(index, { text: e.target.value })} placeholder={link.platform === 'website' ? 'example.ir' : link.platform === 'phone' ? '۰۹۱۲…' : '@شناسه'}/></label>
+          <CustomIconInput value={link.iconDataUrl} onChange={iconDataUrl => updateSocial(index, { iconDataUrl })} onError={fail}/>
           <button type="button" aria-label={`حذف راه ارتباطی ${index + 1}`} onClick={() => setProfile(p => p ? { ...p, socialLinks: p.socialLinks.filter((_, i) => i !== index) } : p)}>حذف</button>
         </div>)}</div>
         {(profile.socialLinks ?? []).length < 4 && <button type="button" onClick={() => setProfile(p => p ? { ...p, socialLinks: [...(p.socialLinks ?? []), { platform: 'website', text: '', enabled: false }] } : p)}>افزودن راه ارتباطی</button>}
       </section>
       {editable && <label>دلیل تغییر هویت یا قالب<input value={reason} onChange={e => setReason(e.target.value)} maxLength={500} required/></label>}<button className="primary brand-save" disabled={busy}>{busy ? 'در حال ذخیره…' : 'ذخیرهٔ تنظیمات فاکتور'}</button>
     </form>
+    <ErrorDialog message={dialog} onClose={() => setDialog('')}/>
   </div>;
 }
 

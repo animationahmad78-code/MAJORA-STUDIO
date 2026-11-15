@@ -1,6 +1,6 @@
 export type InvoiceTemplateId = 'classic' | 'modern' | 'minimal' | 'editorial' | 'ledger';
 export type InvoicePalette = { primary: string; accent: string; surface: string; text: string; border: string };
-export type InvoiceLogoStyle = { size: number; offsetX: number; offsetY: number; shape: 'none' | 'circle' | 'square' | 'rectangle'; width: number; height: number; radius: number; color: string; opacity: number };
+export type InvoiceLogoStyle = { size: number; offsetX: number; offsetY: number; backgroundOffsetX?: number; backgroundOffsetY?: number; shape: 'none' | 'circle' | 'square' | 'rectangle'; width: number; height: number; radius: number; color: string; opacity: number };
 export type InvoiceAppearance = { template: InvoiceTemplateId; palette: InvoicePalette; logo: InvoiceLogoStyle; variants?: Partial<Record<InvoiceTemplateId, { palette: InvoicePalette; logo: InvoiceLogoStyle }>> };
 
 export const templates: { id: InvoiceTemplateId; title: string; description: string; palette: InvoicePalette }[] = [

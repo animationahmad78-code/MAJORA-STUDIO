@@ -11,8 +11,8 @@ export type PaperSize = 'a4' | 'a5';
 export type InvoiceBrand = {
   storeName: string; slogan: string; phone: string; address: string; card: string; cardHolder: string;
   note: string; conditions: string[]; socialTelegram: string; socialInstagram: string; socialContact: string;
-  socialLinks?: { platform: string; text: string; enabled: boolean }[];
-  appearance?: { template: string; palette: { primary: string; accent: string; surface: string; text: string; border: string }; logo: { size: number; offsetX: number; offsetY: number; shape: string; width: number; height: number; radius: number; color: string; opacity: number } };
+  socialLinks?: { platform: string; text: string; enabled: boolean; iconDataUrl?: string | null }[];
+  appearance?: { template: string; palette: { primary: string; accent: string; surface: string; text: string; border: string }; logo: { size: number; offsetX: number; offsetY: number; backgroundOffsetX?: number; backgroundOffsetY?: number; shape: string; width: number; height: number; radius: number; color: string; opacity: number } };
 };
 type Props = { brand: InvoiceBrand; receipt: InvoiceReceipt; mono: boolean; paper: PaperSize; logo: string; chequePhoto?: string; revisionLabel?: string };
 
@@ -93,7 +93,8 @@ export function InvoiceDocument({ brand, receipt, mono, paper, logo, chequePhoto
     '--inv-logo-width': `${logoStyle?.width ?? 145}px`, '--inv-logo-height': `${logoStyle?.height ?? 145}px`,
     '--inv-logo-radius': logoStyle?.shape === 'circle' ? '50%' : logoStyle?.shape === 'square' ? '0px' : `${logoStyle?.radius ?? 0}px`,
     '--inv-logo-background': logoStyle?.shape === 'none' ? 'transparent' : `${logoStyle?.color ?? '#ffffff'}${Math.round((logoStyle?.opacity ?? 100) * 2.55).toString(16).padStart(2, '0')}`,
-    '--inv-logo-image-size': `${logoStyle?.size ?? 118}px`, '--inv-logo-x': `${logoStyle?.offsetX ?? 0}px`, '--inv-logo-y': `${logoStyle?.offsetY ?? 0}px`
+    '--inv-logo-image-size': `${logoStyle?.size ?? 118}px`, '--inv-logo-x': `${logoStyle?.offsetX ?? 0}px`, '--inv-logo-y': `${logoStyle?.offsetY ?? 0}px`,
+    '--inv-logo-bg-x': `${logoStyle?.backgroundOffsetX ?? 0}px`, '--inv-logo-bg-y': `${logoStyle?.backgroundOffsetY ?? 0}px`
   } as CSSProperties : undefined;
   const returned = receipt.returnedRial ?? 0;
   const refunded = receipt.refundedRial ?? 0;
@@ -143,7 +144,7 @@ export function InvoiceDocument({ brand, receipt, mono, paper, logo, chequePhoto
           <div className="inv-summary"><div><span>جمع کل</span><b>{formatRial(subtotal)}</b></div><div><span>تخفیف</span><b>{formatRial(discount)}</b></div><div><span>هزینه ارسال</span><b>{formatRial(receipt.shippingRial ?? 0)}</b></div><div className="inv-grand"><span>مبلغ نهایی</span><b>{formatRial(receipt.totalRial)}</b></div>{returned > 0 && <><div><span>مرجوعی ثبت‌شده</span><b>{formatRial(returned)}</b></div><div><span>خالص پس از مرجوعی</span><b>{formatRial(netTotal)}</b></div></>}<div><span>مبلغ پرداختی</span><b>{formatRial(receipt.paidRial ?? 0)}</b></div>{refunded > 0 && <div><span>بازپرداخت‌شده</span><b>{formatRial(refunded)}</b></div>}<div><span>مانده</span><b>{formatRial(receipt.balanceRial ?? Math.max(0, netTotal - netPaid))}</b></div>{refundDue > 0 && <div><span>بازپرداخت باز</span><b>{formatRial(refundDue)}</b></div>}<div className="inv-sign">امضای خریدار</div><div className="inv-sign">امضای فروشنده</div></div>
           <div className="inv-conditions">{proforma ? <><h3>پیش‌فاکتور</h3><p>این سند پیشنهاد فروش است. کالا تحویل نشده و پرداختی ثبت نشده است. فروش و کسر موجودی پس از تأیید و تبدیل این سند به فاکتور قطعی انجام می‌شود.</p></> : <><h3>شرایط فروش و تحویل کالا</h3><ol>{brand.conditions.map((text, index) => <li key={index}>{text}</li>)}</ol><strong>لطفاً پیش از تأیید سفارش، مشخصات و تعداد کالاها را بررسی فرمایید.</strong><p>با تشکر از اعتماد و همکاری شما.</p></>}</div>
         </div>}
-        <footer className="inv-social">{socialLinks.filter(link => link.enabled && link.text.trim()).slice(0, 4).map((link, index) => <span className="inv-social-entry" key={index}><SocialIcon platform={link.platform}/><b dir="auto">{link.text}</b></span>)}</footer>
+        <footer className="inv-social">{socialLinks.filter(link => link.enabled && link.text.trim()).slice(0, 4).map((link, index) => <span className="inv-social-entry" key={index}>{link.iconDataUrl ? <img className="inv-social-custom-icon" src={link.iconDataUrl} alt=""/> : <SocialIcon platform={link.platform}/>}<b dir="auto">{link.text}</b></span>)}</footer>
       </section>;
     })}
     {annex && receipt.cheque && <section className="invoice-paper inv-cheque-annex" data-invoice-page aria-label={`ضمیمهٔ چک فاکتور ${receipt.number}`}>

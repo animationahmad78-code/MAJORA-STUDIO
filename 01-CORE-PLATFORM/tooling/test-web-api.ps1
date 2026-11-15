@@ -43,9 +43,14 @@ try {
   if ($support.heading -ne 'درباره ماژورا' -or @($support.links).Count -lt 3) { throw 'Default Majora support content missing' }
   $support.links[1].enabled = $false
   $support.links[2].value = '0912-123-4567'
+  $support.logoSize = 116
+  $support.logoOffsetX = 12
+  $support.logoOffsetY = -8
+  $icon = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg=='
+  $support.benefits[0].icon = $icon
   $support = PutJson '/admin/majora-support' $support $adminSession
   $supportPublic = Invoke-RestMethod "$base/api/majora-support"
-  if ($supportPublic.revision -ne $support.revision -or $supportPublic.links[1].enabled -or $supportPublic.links[2].value -ne '0912-123-4567') { throw 'Support content was not updated for merchants' }
+  if ($supportPublic.revision -ne $support.revision -or $supportPublic.links[1].enabled -or $supportPublic.links[2].value -ne '0912-123-4567' -or $supportPublic.logoSize -ne 116 -or $supportPublic.logoOffsetX -ne 12 -or $supportPublic.logoOffsetY -ne -8 -or $supportPublic.benefits[0].icon -ne $icon) { throw 'Support content was not updated for merchants' }
   $unknownLoginBlocked = $false
   try { $null = PostJson '/auth/login' @{username="unknown_$id";password='wrong-password'} ([Microsoft.PowerShell.Commands.WebRequestSession]::new()) $true } catch { $unknownLoginBlocked = $_.Exception.Response.StatusCode -eq 401 }
   if (-not $unknownLoginBlocked) { throw 'Unknown login did not return generic unauthorized response' }
@@ -284,14 +289,16 @@ try {
   $brand.appearance.palette.primary = '#123456'
   $brand.appearance.logo.shape = 'none'
   $brand.appearance.logo.offsetX = 4
+  $brand.appearance.logo.backgroundOffsetX = -6
+  $brand.appearance.logo.backgroundOffsetY = 8
   $brand.socialLinks = @(
     @{platform='telegram';text='@CLASSICBAG33662880';enabled=$true},
     @{platform='instagram';text='@CLASSIC_STORE_GALLERY';enabled=$true},
-    @{platform='website';text='classic.example.ir';enabled=$true},
+    @{platform='website';text='classic.example.ir';enabled=$true;iconDataUrl=$icon},
     @{platform='phone';text='0910-500-3669';enabled=$false}
   )
   $brand = PutJson '/merchant/invoice-brand' $brand $ownerSession
-  if ($brand.phone -ne '051-33662794 | 0910-500-3669' -or @($brand.socialLinks).Count -ne 4 -or $brand.socialLinks[2].platform -ne 'website' -or $brand.appearance.template -ne 'modern' -or $brand.appearance.logo.offsetX -ne 4) { throw 'Merchant could not edit invoice contact details or template' }
+  if ($brand.phone -ne '051-33662794 | 0910-500-3669' -or @($brand.socialLinks).Count -ne 4 -or $brand.socialLinks[2].platform -ne 'website' -or $brand.socialLinks[2].iconDataUrl -ne $icon -or $brand.appearance.template -ne 'modern' -or $brand.appearance.logo.offsetX -ne 4 -or $brand.appearance.logo.backgroundOffsetX -ne -6 -or $brand.appearance.logo.backgroundOffsetY -ne 8) { throw 'Merchant could not edit invoice contact details or template' }
   $tooManySocial = $brand | ConvertTo-Json -Depth 20 | ConvertFrom-Json
   $tooManySocial.socialLinks = @($tooManySocial.socialLinks) + @(@{platform='x';text='@example';enabled=$true})
   $socialLimitBlocked = $false

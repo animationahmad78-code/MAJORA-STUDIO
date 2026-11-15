@@ -6,7 +6,8 @@ public sealed record SupportItem(string Id, string Title, string Description, st
 public sealed record SupportLink(string Id, string Label, string Value, string Url, string Icon, bool Enabled);
 public sealed record SupportContent(int Revision, string Heading, string HeroTitle, string Description,
     string? LogoDataUrl, string? BannerDataUrl, bool ShowHero, bool ShowBenefits, bool ShowAudiences,
-    List<SupportItem> Benefits, List<SupportItem> Audiences, List<SupportLink> Links);
+    List<SupportItem> Benefits, List<SupportItem> Audiences, List<SupportLink> Links,
+    int LogoSize = 100, int LogoOffsetX = 0, int LogoOffsetY = 0);
 
 public static class MajoraSupportContent
 {
@@ -46,8 +47,10 @@ public static class MajoraSupportContent
             input.Benefits.Any(x => InvalidItem(x)) || input.Audiences.Any(x => InvalidItem(x)) ||
             input.Links.Any(x => x is null || x.Id is null || x.Id.Length is < 1 or > 40 ||
                 string.IsNullOrWhiteSpace(x.Label) || x.Label.Length > 90 || x.Value is null ||
-                x.Value.Length > 160 || x.Icon is null || !Icons.Contains(x.Icon) || x.Enabled && !ValidLink(x.Url)))
+                x.Value.Length > 160 || !ValidIcon(x.Icon) || x.Enabled && !ValidLink(x.Url)))
             return "یکی از موارد یا راه‌های ارتباطی معتبر نیست.";
+        if (input.LogoSize is < 60 or > 150 || input.LogoOffsetX is < -80 or > 80 || input.LogoOffsetY is < -80 or > 80)
+            return "اندازه یا جایگاه لوگوی ماژورا معتبر نیست.";
         if (input.Benefits.Select(x => x.Id).Distinct().Count() != input.Benefits.Count ||
             input.Audiences.Select(x => x.Id).Distinct().Count() != input.Audiences.Count ||
             input.Links.Select(x => x.Id).Distinct().Count() != input.Links.Count)
@@ -60,7 +63,10 @@ public static class MajoraSupportContent
 
     private static bool InvalidItem(SupportItem x) => x is null || x.Id is null || x.Id.Length is < 1 or > 40 ||
         string.IsNullOrWhiteSpace(x.Title) || x.Title.Length > 90 || x.Description is null ||
-        x.Description.Length > 240 || x.Icon is null || !Icons.Contains(x.Icon);
+        x.Description.Length > 240 || !ValidIcon(x.Icon);
+
+    private static bool ValidIcon(string? icon) => icon is not null &&
+        (Icons.Contains(icon) || icon.Length <= 200_000 && ProductPhotos.TryDecode(icon, out _, out _));
 
     private static bool ValidLink(string url) => url is not null && url.Length <= 500 &&
         (Uri.TryCreate(url, UriKind.Absolute, out var parsed) && (parsed.Scheme == "https" || parsed.Scheme == "tel" || parsed.Scheme == "mailto"));
