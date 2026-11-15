@@ -3,6 +3,7 @@ import { MajoraAbout, SupportIcon, type SupportContent, type SupportItem, type S
 import { api } from './api';
 import { prepareImage } from './image-upload';
 import { ErrorDialog } from './error-dialog';
+import { markApiFieldErrors } from './form-feedback';
 import './error-dialog.css';
 import './majora-support.css';
 
@@ -44,6 +45,14 @@ export function AdminMajoraSupport() {
   };
   const save = async () => {
     if (!content || busy) return;
+    const invalid = !content.heading.trim() ? { field: 'supportHeading', message: 'عنوان صفحهٔ ماژورا را وارد کنید.' }
+      : !content.heroTitle.trim() ? { field: 'supportHeroTitle', message: 'تیتر بنر را وارد کنید.' }
+      : content.links.filter(x => x.enabled).map(x => ({ link: x, valid: /^(https:\/\/[^\s/]+(?:\/[^\s]*)?|tel:[+\d][\d\s-]*|mailto:[^\s@]+@[^\s@]+)$/.test(x.url) })).find(x => !x.valid);
+    if (invalid) {
+      const message = 'message' in invalid ? invalid.message : `مقصد «${invalid.link.label}» معتبر نیست؛ نشانی امن https:// یا شمارهٔ tel: وارد کنید.`;
+      const field = 'field' in invalid ? invalid.field : `supportLink-${invalid.link.id}`;
+      markApiFieldErrors({ [field]: [message] });fail(message);return;
+    }
     setBusy(true); setError(''); setNotice('');
     try { setContent(await api<SupportContent>('/admin/majora-support', 'PUT', content, { silentError: true })); setNotice('صفحهٔ ماژورا ذخیره شد؛ تغییرات برای همه نمایش داده می‌شود.'); }
     catch (e) { fail(e instanceof Error ? e.message : 'ذخیرهٔ صفحه انجام نشد.'); }
@@ -53,7 +62,7 @@ export function AdminMajoraSupport() {
   return <div className="support-admin" dir="rtl">
     <div className="page-intro"><h2>صفحهٔ ماژورا</h2><p>چینش فعلی حفظ می‌شود. هر مورد را ویرایش، پنهان یا حذف کنید؛ موارد روشن خودکار کنار هم قرار می‌گیرند.</p></div>
     {error && <p className="field-error" role="alert">{error}</p>}{notice && <p className="success" role="status">{notice}</p>}
-    <section className="card"><h3>سربرگ و بنر</h3><div className="form-grid"><label>عنوان صفحه<input value={content.heading} maxLength={100} onChange={e => scalar('heading', e.target.value)}/></label><label>تیتر بنر<input value={content.heroTitle} maxLength={180} onChange={e => scalar('heroTitle', e.target.value)}/></label></div><label>متن معرفی<textarea value={content.description} maxLength={1600} onChange={e => scalar('description', e.target.value)}/></label>
+    <section className="card"><h3>سربرگ و بنر</h3><div className="form-grid"><label>عنوان صفحه<input name="supportHeading" value={content.heading} maxLength={100} onChange={e => scalar('heading', e.target.value)}/></label><label>تیتر بنر<input name="supportHeroTitle" value={content.heroTitle} maxLength={180} onChange={e => scalar('heroTitle', e.target.value)}/></label></div><label>متن معرفی<textarea value={content.description} maxLength={1600} onChange={e => scalar('description', e.target.value)}/></label>
       <div className="support-image-controls"><div><label>جایگزینی لوگوی صفحه<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => void image('logoDataUrl', e.target.files?.[0])}/></label>{content.logoDataUrl && <button type="button" onClick={() => scalar('logoDataUrl', null)}>بازگشت به لوگوی پیش‌فرض</button>}</div><div><label>تصویر بنر / بخش تصویری بالای صفحه<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => void image('bannerDataUrl', e.target.files?.[0])}/></label>{content.bannerDataUrl && <button type="button" onClick={() => scalar('bannerDataUrl', null)}>بازگشت به طرح فعلی</button>}</div></div>
       <label className="check-label"><input type="checkbox" checked={content.showHero} onChange={e => scalar('showHero', e.target.checked)}/>نمایش سربرگ و بنر</label></section>
     {(['benefits', 'audiences'] as const).map(group => <section className="card" key={group}><div className="card-head"><h3>{group === 'benefits' ? 'مزیت‌ها' : 'نوع کسب‌وکارها'}</h3><label className="check-label"><input type="checkbox" checked={group === 'benefits' ? content.showBenefits : content.showAudiences} onChange={e => scalar(group === 'benefits' ? 'showBenefits' : 'showAudiences', e.target.checked)}/>نمایش بخش</label></div>
@@ -61,7 +70,7 @@ export function AdminMajoraSupport() {
       {content[group].length < (group === 'benefits' ? 8 : 10) && <button type="button" onClick={() => scalar(group, [...content[group], { id: crypto.randomUUID(), title: 'عنوان تازه', description: '', icon: group === 'benefits' ? 'shield' : 'store', enabled: false }])}>افزودن مورد</button>}
     </section>)}
     <section className="card"><h3>وب‌سایت و راه‌های ارتباطی</h3><p className="hint">برای تماس، نشانی را با tel: و برای وب‌سایت یا شبکه اجتماعی با https:// وارد کنید. فقط موارد روشن در صفحه دیده می‌شوند.</p>
-      <div className="support-admin-list">{content.links.map(entry => <div className="support-admin-row" key={entry.id}><div className="support-admin-row-head"><strong>{entry.label || 'راه ارتباطی تازه'}</strong><label className="check-label"><input type="checkbox" checked={entry.enabled} onChange={e => link(entry.id, { enabled: e.target.checked })}/>نمایش</label></div><div className="support-admin-fields"><label>عنوان<input value={entry.label} maxLength={90} onChange={e => link(entry.id, { label: e.target.value })}/></label><label>متن نمایشی<input value={entry.value} maxLength={160} dir="auto" onChange={e => link(entry.id, { value: e.target.value })}/></label><label>مقصد لینک<input value={entry.url} maxLength={500} dir="ltr" onChange={e => link(entry.id, { url: e.target.value })}/></label><IconPicker value={entry.icon} onChange={value => link(entry.id, { icon: value })}/><button type="button" onClick={() => scalar('links', content.links.filter(x => x.id !== entry.id))}>حذف</button></div></div>)}</div>
+      <div className="support-admin-list">{content.links.map(entry => <div className="support-admin-row" key={entry.id}><div className="support-admin-row-head"><strong>{entry.label || 'راه ارتباطی تازه'}</strong><label className="check-label"><input type="checkbox" checked={entry.enabled} onChange={e => link(entry.id, { enabled: e.target.checked })}/>نمایش</label></div><div className="support-admin-fields"><label>عنوان<input value={entry.label} maxLength={90} onChange={e => link(entry.id, { label: e.target.value })}/></label><label>متن نمایشی<input value={entry.value} maxLength={160} dir="auto" onChange={e => link(entry.id, { value: e.target.value })}/></label><label>مقصد لینک<input name={`supportLink-${entry.id}`} value={entry.url} maxLength={500} dir="ltr" onChange={e => link(entry.id, { url: e.target.value })}/></label><IconPicker value={entry.icon} onChange={value => link(entry.id, { icon: value })}/><button type="button" onClick={() => scalar('links', content.links.filter(x => x.id !== entry.id))}>حذف</button></div></div>)}</div>
       {content.links.length < 12 && <button type="button" onClick={() => scalar('links', [...content.links, { id: crypto.randomUUID(), label: 'راه ارتباطی', value: '', url: 'https://', icon: 'website', enabled: false }])}>افزودن راه ارتباطی</button>}
     </section>
     <details className="card support-live-preview"><summary>پیش‌نمایش همین صفحه</summary><MajoraAbout content={content} onBack={() => {}} /></details>

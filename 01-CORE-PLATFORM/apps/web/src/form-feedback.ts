@@ -29,6 +29,7 @@ export function markFieldError(control: HTMLElement, message: string): void {
   clearFieldError(control);
   control.setAttribute('aria-invalid', 'true');
   control.classList.add('majora-invalid-field');
+  if (control.nextElementSibling?.classList.contains('field-error')) return;
   const hint = document.createElement('small');
   hint.className = 'majora-inline-error';
   hint.setAttribute('role', 'alert');
@@ -76,4 +77,9 @@ export function markApiFieldErrors(fields: Record<string, string[]>): void {
       .find(item => item.name === key || item.id === key);
     if (control && messages.length) markFieldError(control, messages[0]);
   }
+}
+
+export function reportValidationError(message: string, fieldName?: string): void {
+  if (fieldName) markApiFieldErrors({ [fieldName]: [message] });
+  window.dispatchEvent(new CustomEvent('majora:action-error', { detail: message }));
 }
