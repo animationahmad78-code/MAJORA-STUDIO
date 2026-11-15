@@ -42,7 +42,12 @@
 .inv-conditions li { margin:1px 0; }
 .inv-conditions>strong { display:block;background:#ffdc9a;border-radius:8px;margin:4px 8px;padding:3px;text-align:center; }
 .inv-conditions>p { text-align:center;margin:3px; }
-.inv-social { position:absolute;inset-inline:20px;inset-block-end:8px;display:flex;justify-content:space-between;gap:7px;color:#0755b5;font-weight:800;font-size:11px;direction:ltr; }
+.inv-social { position:absolute;inset-inline:20px;inset-block-end:8px;display:flex;justify-content:space-around;align-items:center;gap:7px;color:#0755b5;font-weight:800;font-size:10px;direction:rtl;min-height:18px; }
+.inv-social-entry { min-width:0;max-width:25%;display:inline-flex;align-items:center;justify-content:center;gap:4px;overflow-wrap:anywhere;text-align:center; }
+.inv-social-entry b { font-weight:800;min-width:0; }
+.inv-social-icon { flex:none;width:15px;height:15px;display:inline-grid;place-items:center;object-fit:contain; }
+.inv-social-letter { font-size:11px;border:1px solid currentColor;border-radius:50%;font-weight:900; }
+.invoice-document.mono .inv-social-icon { filter:grayscale(1) contrast(1.15); }
 .invoice-document.mono .invoice-paper { border-color:#222;color:#111; }
 .invoice-document.mono .inv-logo { background:#fff;border-color:#222;box-shadow:none; }
 .invoice-document.mono .inv-payment { background:#eee;color:#111; }
@@ -69,7 +74,47 @@
 .invoice-document.a5 .inv-conditions h3 { font-size:13px; }
 .invoice-document.a5 .inv-conditions ol { padding-inline-end:18px;margin:3px 0; }
 .invoice-document.a5 .inv-social { inset-block-end:4px;font-size:7.5px; }
+.invoice-document.a5 .inv-social-icon { width:11px;height:11px;font-size:7px; }
 .invoice-preview-scroll { overflow-x:auto;max-width:100%;padding:8px 0 20px; }
 .inv-cheque-annex{display:flex;flex-direction:column;gap:14px}.inv-cheque-annex>header{display:flex;align-items:center;gap:20px;border-bottom:3px solid #0c4d93;padding-bottom:14px}.inv-cheque-annex>header img{width:95px;height:95px;object-fit:contain;background:#082d60;border-radius:50%;padding:8px}.inv-cheque-annex h2{font-size:27px;margin:0}.inv-cheque-annex h3{margin:0 0 10px;font-size:17px;color:#062e63}.inv-cheque-details{border:1px solid #bfd6ee;border-radius:12px;padding:14px}.inv-cheque-details dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0}.inv-cheque-details dl>div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dotted #7ab1dd;padding:8px}.inv-cheque-details dt{font-weight:800}.inv-cheque-details dd{margin:0;overflow-wrap:anywhere}.inv-cheque-picture{border:1px solid #bfd6ee;border-radius:12px;padding:14px}.inv-cheque-picture img{width:100%;height:auto;max-height:520px;object-fit:contain}.inv-cheque-disclaimer{margin-top:auto;background:#eef5fc;padding:12px;border-radius:8px;font-size:11px}.inv-cheque-annex>footer{border-top:1px solid #bad6eb;padding-top:8px;text-align:center;font-weight:800}.invoice-document.a5 .inv-cheque-annex{gap:7px}.invoice-document.a5 .inv-cheque-annex>header img{width:50px;height:50px}.invoice-document.a5 .inv-cheque-annex h2{font-size:17px}.invoice-document.a5 .inv-cheque-annex h3{font-size:11px}.invoice-document.a5 .inv-cheque-details{padding:7px}.invoice-document.a5 .inv-cheque-details dl>div{padding:4px}.invoice-document.a5 .inv-cheque-picture img{max-height:320px}
 @media(max-width:700px) { .invoice-preview-scroll .invoice-document { justify-content:start; } }
 @media print { .invoice-paper { box-shadow:none;page-break-after:always;border-radius:0; } .invoice-document { display:block; } }
+.invoice-document:not(.legacy-template) .invoice-paper{color:var(--inv-text);border-color:var(--inv-border)}
+.invoice-document:not(.legacy-template) .inv-logo{width:var(--inv-logo-width);height:var(--inv-logo-height);min-width:0;border:0;background:transparent;box-shadow:none;overflow:visible;position:relative}
+.invoice-document:not(.legacy-template) .inv-logo::before{content:"";position:absolute;inset:0;border-radius:var(--inv-logo-radius);background:var(--inv-logo-background);transform:translate(var(--inv-logo-bg-x),var(--inv-logo-bg-y));z-index:0}
+.invoice-document:not(.legacy-template) .inv-logo img{width:var(--inv-logo-image-size);height:var(--inv-logo-image-size);max-width:none;max-height:none;object-fit:contain;transform:translate(var(--inv-logo-x),var(--inv-logo-y));position:relative;z-index:1}
+.invoice-document:not(.legacy-template) .inv-logo-bare::before{display:none}
+.inv-social-custom-icon{width:20px;height:20px;object-fit:contain;flex:none}
+.invoice-document:not(.legacy-template) .inv-identity h2,.invoice-document:not(.legacy-template) .inv-identity>strong,.invoice-document:not(.legacy-template) .inv-phones{color:var(--inv-primary)}
+.invoice-document:not(.legacy-template) .inv-payment,.invoice-document:not(.legacy-template) .inv-grand{background:var(--inv-accent);color:white}
+.invoice-document:not(.legacy-template) .inv-note,.invoice-document:not(.legacy-template) .inv-table th,.invoice-document:not(.legacy-template) .inv-conditions h3{background:var(--inv-primary);color:white}
+.invoice-document:not(.legacy-template) .inv-meta,.invoice-document:not(.legacy-template) .inv-conditions{border-color:var(--inv-accent)}
+.invoice-document:not(.legacy-template) .inv-meta span,.invoice-document:not(.legacy-template) .inv-table th,.invoice-document:not(.legacy-template) .inv-table td,.invoice-document:not(.legacy-template) .inv-summary,.invoice-document:not(.legacy-template) .inv-summary>div,.invoice-document:not(.legacy-template) .inv-sign{border-color:var(--inv-border)}
+.invoice-document:not(.legacy-template) .inv-table tbody tr:nth-child(even),.invoice-document:not(.legacy-template) .inv-continuation{background:var(--inv-surface)}
+.invoice-document:not(.legacy-template) .inv-social{color:var(--inv-primary)}
+.invoice-document:not(.legacy-template).a5 .inv-logo{transform:scale(.62);transform-origin:right center}
+.invoice-document:not(.legacy-template) .inv-cheque-annex>header img{background:transparent;border-radius:0;padding:0}
+.invoice-document.template-modern .inv-header{background:var(--inv-primary);border-radius:10px;padding:0 12px;margin-bottom:7px}
+.invoice-document.template-modern .inv-identity h2,.invoice-document.template-modern .inv-identity>strong,.invoice-document.template-modern .inv-phones,.invoice-document.template-modern .inv-identity p{color:white}
+.invoice-document.template-modern .inv-payment{border-radius:8px 8px 0 0}
+.invoice-document.template-modern .inv-table th{background:var(--inv-primary)}
+.invoice-document.template-minimal .invoice-paper{border:1px solid var(--inv-border);border-radius:0}
+.invoice-document.template-minimal .inv-header{border-bottom:2px solid var(--inv-primary);margin-bottom:7px}
+.invoice-document.template-minimal .inv-payment{background:var(--inv-surface);color:var(--inv-text)}
+.invoice-document.template-minimal .inv-note{background:white;color:var(--inv-text);border-bottom:1px solid var(--inv-border)}
+.invoice-document.template-minimal .inv-table th{background:var(--inv-surface);color:var(--inv-primary);border-top:2px solid var(--inv-primary)}
+.invoice-document.template-minimal .inv-grand{background:var(--inv-surface);color:var(--inv-text)}
+.invoice-document.template-editorial .inv-header{border:2px solid var(--inv-accent);border-radius:12px;padding:0 10px;margin-bottom:7px}
+.invoice-document.template-editorial .inv-identity h2{font-weight:950;letter-spacing:-.04em}
+.invoice-document.template-editorial .inv-payment{background:var(--inv-primary)}
+.invoice-document.template-editorial .inv-note,.invoice-document.template-editorial .inv-conditions h3{background:var(--inv-accent);color:var(--inv-text)}
+.invoice-document.template-editorial .inv-table th{background:var(--inv-primary)}
+.invoice-document.template-ledger .inv-header{border-inline-start:8px solid var(--inv-accent);border-bottom:1px solid var(--inv-border);margin-bottom:7px}
+.invoice-document.template-ledger .inv-payment{background:var(--inv-surface);color:var(--inv-text);border:1px solid var(--inv-border)}
+.invoice-document.template-ledger .inv-note{border-radius:0}
+.invoice-document.template-ledger .inv-table th{background:var(--inv-primary)}
+.invoice-document.template-ledger .inv-table td{border-color:var(--inv-border)}
+.invoice-document.mono:not(.legacy-template) .inv-payment,.invoice-document.mono:not(.legacy-template) .inv-grand{background:#eee;color:#111}
+.invoice-document.mono:not(.legacy-template) .inv-note,.invoice-document.mono:not(.legacy-template) .inv-table th,.invoice-document.mono:not(.legacy-template) .inv-conditions h3{background:#111;color:#fff}
+.invoice-document.mono.template-modern .inv-header{background:#fff;border:1px solid #222}
+.invoice-document.mono.template-modern .inv-identity h2,.invoice-document.mono.template-modern .inv-identity>strong,.invoice-document.mono.template-modern .inv-phones,.invoice-document.mono.template-modern .inv-identity p{color:#111}
