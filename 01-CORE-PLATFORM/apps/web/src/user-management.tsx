@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, dateFa } from './api';
 import { AdminSessions, Sessions } from './sessions';
+import { reportValidationError } from './form-feedback';
 
 type ManagedUser = { id: string; username: string; displayName: string; role: string; enabled: boolean; tenantId?: string; tenantName?: string };
 type Activity = { id: string; at: string; actorName: string; action: string; entityType: string; entityId: string; detail: string; tenantId?: string };
@@ -75,8 +76,8 @@ export function UserManagement({ admin }: { admin: boolean }) {
   };
   const reset = async (person: ManagedUser) => {
     if (busy) return;
-    if (newPassword.length < 12) { setError('رمز جدید باید دست‌کم ۱۲ نویسه باشد.'); return; }
-    if (newPassword !== confirmPassword) { setError('تکرار رمز با رمز جدید یکسان نیست.'); return; }
+    if (newPassword.length < 12) { const message='رمز جدید باید دست‌کم ۱۲ نویسه باشد.';setError(message);reportValidationError(message,'managedNewPassword'); return; }
+    if (newPassword !== confirmPassword) { const message='تکرار رمز با رمز جدید یکسان نیست.';setError(message);reportValidationError(message,'managedConfirmPassword'); return; }
     if (!window.confirm(`رمز ${person.displayName} تغییر کند و نشست‌های قبلی او باطل شوند؟`)) return;
     setBusy(true); setError(''); setNotice('');
     try {
@@ -97,7 +98,7 @@ export function UserManagement({ admin }: { admin: boolean }) {
         <span className={'badge ' + (person.enabled ? 'green' : 'amber')}>{person.enabled ? 'فعال' : 'غیرفعال'} · {roleLabels[person.role] ?? person.role}</span>
         {(admin ? person.role !== 'platform_admin' : person.role !== 'owner') && <div className="user-actions">
           {editId === person.id ? <form onSubmit={e => { e.preventDefault(); void rename(person.id); }}><label>نام کاربری جدید<input value={username} onChange={e => setUsername(e.target.value)} maxLength={100} required autoComplete="off" /></label><button className="primary" disabled={busy}>ذخیره</button><button type="button" onClick={() => setEditId(null)}>انصراف</button></form> : <button type="button" onClick={() => { setEditId(person.id); setUsername(person.username); }}>تغییر نام کاربری</button>}
-          {passwordId === person.id ? <form onSubmit={e => { e.preventDefault(); void reset(person); }}><label>رمز جدید دلخواه<input type={showPassword ? 'text' : 'password'} value={newPassword} onChange={e => setNewPassword(e.target.value)} minLength={12} autoComplete="new-password" required /></label><label>تکرار رمز جدید<input type={showPassword ? 'text' : 'password'} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} minLength={12} autoComplete="new-password" required /></label><label><input type="checkbox" checked={showPassword} onChange={e => setShowPassword(e.target.checked)} />نمایش رمز در حال تعیین</label><button className="primary" disabled={busy}>ثبت رمز</button><button type="button" onClick={() => { setPasswordId(null); setNewPassword(''); setConfirmPassword(''); }}>انصراف</button></form> : <button type="button" disabled={busy} onClick={() => { setPasswordId(person.id); setNewPassword(''); setConfirmPassword(''); setError(''); }}>تعیین رمز جدید</button>}
+          {passwordId === person.id ? <form onSubmit={e => { e.preventDefault(); void reset(person); }}><label>رمز جدید دلخواه<input name="managedNewPassword" type={showPassword ? 'text' : 'password'} value={newPassword} onChange={e => setNewPassword(e.target.value)} minLength={12} autoComplete="new-password" required /></label><label>تکرار رمز جدید<input name="managedConfirmPassword" type={showPassword ? 'text' : 'password'} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} minLength={12} autoComplete="new-password" required /></label><label><input type="checkbox" checked={showPassword} onChange={e => setShowPassword(e.target.checked)} />نمایش رمز در حال تعیین</label><button className="primary" disabled={busy}>ثبت رمز</button><button type="button" onClick={() => { setPasswordId(null); setNewPassword(''); setConfirmPassword(''); }}>انصراف</button></form> : <button type="button" disabled={busy} onClick={() => { setPasswordId(person.id); setNewPassword(''); setConfirmPassword(''); setError(''); }}>تعیین رمز جدید</button>}
         </div>}
       </div>)}{!filtered.length && <p className="empty">کاربری مطابق جست‌وجو پیدا نشد.</p>}</div>
     </section>

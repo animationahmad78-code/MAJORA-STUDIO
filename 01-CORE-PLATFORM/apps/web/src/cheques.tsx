@@ -3,6 +3,7 @@ import { JalaliDateField, isoToJalaliDate, jalaliToIsoDate } from '../../mobile/
 import { api, dateFa, rial } from './api';
 import { InvoicePreview } from './invoice-preview';
 import { RialInput } from './rial-input';
+import { reportValidationError } from './form-feedback';
 import './cheques.css';
 
 export type ChequeRecord = {
@@ -50,7 +51,7 @@ export function ChequeFields({ draft, setDraft, standalone = false, existingPhot
   const set = <K extends keyof ChequeDraft>(key: K, value: ChequeDraft[K]) => setDraft(current => ({ ...current, [key]: value }));
   const selectPhoto = async (file?: File) => {
     if (!file) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { window.alert('برای تصویر چک، عکس JPG، PNG یا WebP انتخاب کنید.'); return; }
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { reportValidationError('برای تصویر چک، عکس JPG، PNG یا WebP انتخاب کنید.'); return; }
     try {
       const photo = await createImageBitmap(file);
       let width = Math.min(photo.width, 1600); let height = Math.round(photo.height * width / photo.width);
@@ -70,7 +71,7 @@ export function ChequeFields({ draft, setDraft, standalone = false, existingPhot
       photo.close();
       if (encoded.length * .75 >= 1_000_000) throw new Error('اندازهٔ تصویر پس از فشرده‌سازی هنوز زیاد است.');
       set('photoDataUrl', encoded);
-    } catch (error) { window.alert(error instanceof Error ? error.message : 'خواندن عکس انجام نشد.'); }
+    } catch (error) { reportValidationError(error instanceof Error ? error.message : 'خواندن عکس انجام نشد.'); }
   };
   return <div className="cheque-fields">
     {standalone && <label>نوع چک<select value={draft.direction} onChange={e => set('direction', e.target.value as ChequeDraft['direction'])}><option value="received">دریافتی</option><option value="issued">پرداختی</option></select></label>}

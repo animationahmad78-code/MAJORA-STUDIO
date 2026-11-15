@@ -4,6 +4,7 @@ import { JalaliDateField } from '../../mobile/src/jalali-date';
 import { RialInput } from './rial-input';
 import { prepareImage } from './image-upload';
 import { promoDateBounds, promoJalaliDate } from './promo-dates';
+import { reportValidationError } from './form-feedback';
 import './subscription-billing.css';
 
 type Promo = { id: string; code: string; percent: number; startsAt: string; expiresAt: string; enabled: boolean };
@@ -45,11 +46,11 @@ export function MerchantSubscription() {
     const selectedMonths = months;
     setError(''); setQuote(null);
     try { const result = await api<Quote>(`/merchant/subscription/quote?planId=${planId}&months=${selectedMonths}&code=${encodeURIComponent(code)}`); if (request === quoteRequest.current) setQuote(result); }
-    catch (e) { if (request === quoteRequest.current) setError(e instanceof Error ? e.message : 'کد تخفیف بررسی نشد.'); }
+    catch (e) { if (request === quoteRequest.current) { const message=e instanceof Error ? e.message : 'کد تخفیف بررسی نشد.';setError(message);reportValidationError(message,'promoCode'); } }
   };
   const submit = async () => {
     if (!selected || !receipt || busy) return;
-    if (!quote || quote.promoCode !== promo.trim().toUpperCase() || quote.months !== months) { setError('مبلغ نهایی را برای مدت و کد تخفیف فعلی دوباره بررسی کنید.'); return; }
+    if (!quote || quote.promoCode !== promo.trim().toUpperCase() || quote.months !== months) { const message='مبلغ نهایی را برای مدت و کد تخفیف فعلی دوباره بررسی کنید.';setError(message);reportValidationError(message,'promoCode'); return; }
     if (!window.confirm(`رسید پرداخت طرح ${selected.name} برای بررسی ماژورا ثبت شود؟`)) return;
     setBusy(true); setError(''); setNotice('');
     try {
@@ -67,7 +68,7 @@ export function MerchantSubscription() {
     <div className="plan-grid">{plans.map(plan => <section className="card plan-card" key={plan.id}><h3>{plan.name}</h3><strong>{rial(plan.monthlyRial)} <small>/ ماه</small></strong><p>{plan.description}</p><ul>{features(plan).map((feature, i) => <li key={i}>{feature}</li>)}<li>تا {plan.maxUsers} کاربر</li><li>تا {plan.maxDevices} مرورگر فعال هم‌زمان</li></ul><button className="primary" onClick={() => { quoteRequest.current++; key.current = crypto.randomUUID(); setSelected(plan); setMonths(1); setQuote(null); setReceipt(null); setPromo(''); }}>انتخاب این طرح</button></section>)}</div>
     {selected && <section className="card checkout-card"><div className="card-head"><h2>پرداخت طرح {selected.name}</h2><button onClick={() => setSelected(null)}>بستن</button></div>
       <p>قیمت ماهانه: {rial(selected.monthlyRial)} · دوره پس از تأیید به انتهای اعتبار فعلی افزوده می‌شود.</p><label>مدت تمدید<select value={months} onChange={e => { quoteRequest.current++; key.current = crypto.randomUUID(); setMonths(Number(e.target.value)); setQuote(null); }}>{Array.from({ length: selected.maxPrepayMonths }, (_, i) => i + 1).map(count => <option key={count} value={count}>{count.toLocaleString('fa-IR')} ماه{discounts(selected)[String(count)] ? ` · ${discounts(selected)[String(count)]}٪ تخفیف دوره` : ''}</option>)}</select></label>
-      <label>کد تخفیف<input dir="ltr" value={promo} onChange={e => { quoteRequest.current++; key.current = crypto.randomUUID(); setPromo(e.target.value); setQuote(null); }} placeholder="کد اختیاری" /></label><button type="button" onClick={() => void price()}>بررسی مبلغ نهایی</button>
+      <label>کد تخفیف<input name="promoCode" dir="ltr" value={promo} onChange={e => { quoteRequest.current++; key.current = crypto.randomUUID(); setPromo(e.target.value); setQuote(null); }} placeholder="کد اختیاری" /></label><button type="button" onClick={() => void price()}>بررسی مبلغ نهایی</button>
       {quote && <p className="checkout-total">مبلغ پایه {rial(quote.basePriceRial)} · تخفیف دوره {quote.termDiscountPercent}٪ · کد تخفیف {quote.discountPercent}٪ · مبلغ قابل پرداخت: <strong>{rial(quote.totalRial)}</strong></p>}
       {billing?.cardNumber ? <div className="bank-card"><strong>کارت‌به‌کارت به نام {billing.cardHolder}</strong><b dir="ltr">{billing.cardNumber}</b><small>تنها پس از واریز واقعی، تصویر رسید را ثبت کنید.</small></div> : <p className="field-error">اطلاعات کارت ماژورا هنوز تنظیم نشده است؛ ثبت درخواست پرداخت فعلاً ممکن نیست.</p>}
       <label>تصویر رسید واریز<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { key.current = crypto.randomUUID(); setReceipt(e.target.files?.[0] ?? null); }} /></label>

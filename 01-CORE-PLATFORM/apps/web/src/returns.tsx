@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, dateFa, rial, refundDue, receivable, type Invoice, type InvoiceDetail, type SalesReturn } from './api';
 import { PaymentBadge } from './payment-badge';
 import { RialInput } from './rial-input';
+import { reportValidationError } from './form-feedback';
 import './returns.css';
 
 type Selection = { quantity: number; restock: boolean };
@@ -51,7 +52,7 @@ export function Returns({ initialId, onTargetUsed }: { initialId: string | null;
     if (!invoice || !picked.length || !reason.trim() || busy) return;
     const lines = picked.map(line => ({ invoiceLineId: line.id, quantity: selected[line.id].quantity, restock: selected[line.id].restock }));
     if (lines.some(line => !Number.isSafeInteger(line.quantity) || line.quantity < 1 || line.quantity > (available.find(item => item.id === line.invoiceLineId)?.remaining ?? 0))) {
-      setError('تعداد مرجوعی از مقدار قابل برگشت بیشتر است.'); return;
+      const message='تعداد مرجوعی از مقدار قابل برگشت بیشتر است.';setError(message);reportValidationError(message); return;
     }
     if (!window.confirm(`مرجوعی ${rial(returnTotal)} از فاکتور ${invoice.number} ثبت شود؟`)) return;
     setBusy(true); setError(''); setNotice('');
@@ -68,7 +69,7 @@ export function Returns({ initialId, onTargetUsed }: { initialId: string | null;
   const saveRefund = async () => {
     if (!invoice || due === 0 || busy) return;
     if (!Number.isSafeInteger(Number(refundAmount)) || Number(refundAmount) < 1 || Number(refundAmount) > due) {
-      setError('مبلغ بازپرداخت باید از صفر بیشتر و حداکثر برابر طلب مشتری باشد.'); return;
+      const message='مبلغ بازپرداخت باید از صفر بیشتر و حداکثر برابر طلب مشتری باشد.';setError(message);reportValidationError(message,'refundAmount'); return;
     }
     if (!window.confirm('فقط وجهی را ثبت کنید که واقعاً به مشتری بازپرداخت شده است. ادامه می‌دهید؟')) return;
     setBusy(true); setError(''); setNotice('');
@@ -106,7 +107,7 @@ export function Returns({ initialId, onTargetUsed }: { initialId: string | null;
         <label>دلیل مرجوعی<input value={reason} maxLength={500} onChange={e => setReason(e.target.value)} placeholder="مثلاً مغایرت رنگ یا انصراف مشتری"/></label>
         <div className="return-submit"><span>مبلغ این مرجوعی: <strong>{rial(returnTotal)}</strong></span><button className="primary" disabled={busy || !picked.length || !reason.trim()} onClick={() => void saveReturn()}>{busy ? 'در حال ثبت…' : 'ثبت مرجوعی'}</button></div>
       </section>
-      {due > 0 && <section className="card refund-card"><h2>بازپرداخت به مشتری</h2><p>این مبلغ فقط پس از پرداخت واقعی ثبت شود. تا آن زمان در پیگیری‌های باز می‌ماند.</p><div className="form-grid"><label>مبلغ بازپرداخت (ریال)<RialInput value={refundAmount} onValueChange={setRefundAmount} required/></label><label>روش پرداخت<select value={refundMethod} onChange={e => setRefundMethod(e.target.value)}><option value="transfer">واریز بانکی</option><option value="cash">نقد</option><option value="card">کارت‌به‌کارت</option></select></label><label>شماره پیگیری (اختیاری)<input value={refundReference} onChange={e => setRefundReference(e.target.value)}/></label></div><button className="primary" disabled={busy} onClick={() => void saveRefund()}>ثبت وجه بازپرداخت‌شده</button></section>}
+      {due > 0 && <section className="card refund-card"><h2>بازپرداخت به مشتری</h2><p>این مبلغ فقط پس از پرداخت واقعی ثبت شود. تا آن زمان در پیگیری‌های باز می‌ماند.</p><div className="form-grid"><label>مبلغ بازپرداخت (ریال)<RialInput name="refundAmount" value={refundAmount} onValueChange={setRefundAmount} required/></label><label>روش پرداخت<select value={refundMethod} onChange={e => setRefundMethod(e.target.value)}><option value="transfer">واریز بانکی</option><option value="cash">نقد</option><option value="card">کارت‌به‌کارت</option></select></label><label>شماره پیگیری (اختیاری)<input value={refundReference} onChange={e => setRefundReference(e.target.value)}/></label></div><button className="primary" disabled={busy} onClick={() => void saveRefund()}>ثبت وجه بازپرداخت‌شده</button></section>}
       </> : <div className="card empty">برای ثبت مرجوعی، فاکتور را از فهرست انتخاب کنید.</div>}</div>
     </div>
     <section className="card"><div className="card-head"><h2>سوابق مرجوعی</h2></div>{history.length ? <div className="list">{history.map(item => <div className="list-row" key={item.id}><div><strong>فاکتور {item.invoiceNumber} · {item.customerName}</strong><small>{dateFa(item.createdAt)} · {item.reason}</small></div><b>{rial(item.amountRial)}</b><button onClick={() => setSelectedId(item.invoiceId)}>دیدن فاکتور</button></div>)}</div> : <p className="empty">هنوز مرجوعی ثبت نشده است.</p>}</section>
